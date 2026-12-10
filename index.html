@@ -32,6 +32,22 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--miel);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>
+/* PostHog: panel de eventos del piloto (vista_3d, ar_inicio, ar_colocado, ar_intento, click_whatsapp).
+   La clave phc_ es pública por diseño (solo permite enviar eventos). Sin cookies, sin grabación de sesión,
+   sin autocapture: solo los eventos propios y la primera vista de página. Si PostHog no carga, la app sigue igual. */
+!function(t,e){var o,n,p,r;e.__SV||(window.posthog&&window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once unregister identify reset get_distinct_id get_session_id set_config opt_in_capturing opt_out_capturing has_opted_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+posthog.init('phc_ntebLJbhrGNShy3g27PMivd99Yx2dEU7dmRW8xY52vQi', {
+  api_host: 'https://us.i.posthog.com',
+  person_profiles: 'identified_only',
+  persistence: 'localStorage',
+  autocapture: false,
+  capture_pageview: true,
+  capture_pageleave: false,
+  disable_session_recording: true
+});
+posthog.register({ app: 'ver-en-mi-casa', comercio: 'madera-viva' });
+</script>
 </head>
 <body>
 
@@ -315,7 +331,7 @@ function mensajeWA() {
 }
 $('waBtn').addEventListener('click', () => { $('waBtn').href = `https://wa.me/${COMERCIO.whatsapp}?text=${encodeURIComponent(mensajeWA())}`; track('click_whatsapp', { l: st.l, p: st.p, h: st.h, madera: st.madera }); });
 $('copiarBtn').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(linkActual()); aviso('Link copiado'); }
+  try { await navigator.clipboard.writeText(linkActual()); aviso('Link copiado'); track('link_copiado'); }
   catch (e) { aviso('No se pudo copiar: mantené apretada la barra de direcciones'); }
 });
 function aviso(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(aviso.t); aviso.t = setTimeout(() => el.classList.remove('on'), 2200); }
