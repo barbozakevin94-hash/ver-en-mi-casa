@@ -1,0 +1,16 @@
+{
+  "name": "Lo veo en mi casa",
+  "short_name": "Lo veo",
+  "description": "Poné las medidas y miralo a tamaño real en tu casa con la cámara.",
+  "lang": "es",
+  "start_url": "./?origen=app",
+  "scope": "./",
+  "display": "minimal-ui",
+  "background_color": "#f5efe6",
+  "theme_color": "#1f3b4d",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

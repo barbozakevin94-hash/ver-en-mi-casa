@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ver en mi casa · Probalo a tamaño real</title>
+<title>Lo veo en mi casa · Probalo a tamaño real</title>
 <meta name="description" content="Elegí qué querés probar, poné las medidas y miralo a tamaño real en tu casa con la cámara del celular. Sin descargar nada.">
-<meta property="og:title" content="Miralo a tamaño real en tu casa antes de comprarlo">
+<meta property="og:title" content="Lo veo en mi casa · Miralo a tamaño real antes de comprarlo">
+<meta property="og:site_name" content="Lo veo en mi casa">
 <meta property="og:description" content="Poné las medidas y abrí la cámara: ves el sillón, la mesa o lo que sea en tu espacio. Sin descargar nada.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://barbozakevin94-hash.github.io/ver-en-mi-casa/og.jpg">
@@ -14,6 +15,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1f3b4d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='15' cy='15' r='15' fill='%231f3b4d'/%3E%3Ccircle cx='15' cy='15' r='9' fill='none' stroke='%23d9b382' stroke-width='1.6'/%3E%3Ccircle cx='15' cy='15' r='4' fill='%23d9b382'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<meta name="apple-mobile-web-app-title" content="Lo veo">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -47,7 +51,7 @@ posthog.init('phc_ntebLJbhrGNShy3g27PMivd99Yx2dEU7dmRW8xY52vQi', {
   disable_session_recording: true,
   advanced_disable_flags: true
 });
-posthog.register({ app: 'ver-en-mi-casa' });
+posthog.register({ app: 'lo-veo-en-mi-casa' });
 </script>
 </head>
 <body>
@@ -61,7 +65,7 @@ posthog.register({ app: 'ver-en-mi-casa' });
 <header class="top">
   <div class="marca">
     <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="none" stroke="#f5efe6" stroke-width="1.5"/><circle cx="15" cy="15" r="9" fill="none" stroke="#d9b382" stroke-width="1.2"/><circle cx="15" cy="15" r="4" fill="#d9b382"/></svg>
-    <span id="marcaNombre">Ver en mi casa</span>
+    <span id="marcaNombre">Lo veo en mi casa</span>
   </div>
   <small id="marcaSub">Probalo a tamaño real antes de comprarlo</small>
 </header>
@@ -186,11 +190,22 @@ model-viewer{width:100%;height:min(58vh,560px);min-height:340px;display:block;--
 .toast{position:fixed;left:50%;bottom:20px;visibility:hidden;transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;transition:transform .25s;z-index:9}
 .toast.on{visibility:visible;transform:translateX(-50%) translateY(0)}
 footer{padding:20px max(4vw,16px) 36px;color:var(--soft);font-size:13px;text-align:center}
+.instalar{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card)}
+.instalar img{border-radius:10px;flex:none}
+.instalar p{margin:0;font-size:14px;color:var(--soft);flex:1}
+.instalar b{display:block;color:var(--ink);font-size:15px}
+.instalar .btn{min-height:44px;font-size:15px;padding:8px 16px;background:var(--verde-fondo);border-color:var(--verde-fondo);color:#fff}
 </style>
   <div class="aviso" id="avisoNav" hidden></div>
   <div class="qr" id="bloqueQR" hidden>
     <div id="qr"></div>
     <p><b>Abrilo en tu celular</b>Escaneá el código con la cámara del celular para verlo en tu casa con estas medidas.</p>
+  </div>
+
+  <div class="instalar" id="bloqueInstalar" hidden>
+    <img src="icono-192.png" alt="" width="44" height="44">
+    <p id="textoInstalar"><b>Tenela como app</b>Instalá «Lo veo en mi casa» en tu celular.</p>
+    <button class="btn" id="instalarBtn" hidden>Instalar</button>
   </div>
 
   <div class="acciones">
@@ -202,7 +217,7 @@ footer{padding:20px max(4vw,16px) 36px;color:var(--soft);font-size:13px;text-ali
   </div>
 </section>
 </main>
-<footer><span id="pie">Ver en mi casa</span>. El modelo respeta tus medidas; la forma y la terminación son de referencia.</footer>
+<footer><span id="pie">Lo veo en mi casa</span>. El modelo respeta tus medidas; la forma y la terminación son de referencia.</footer>
 <div class="toast" id="toast" role="status"></div>
 
 <script type="importmap">
@@ -231,7 +246,7 @@ if (TIENDA !== GENERICA) {
   document.documentElement.style.setProperty('--marca', TIENDA.color);
   document.documentElement.style.setProperty('--marca-claro', TIENDA.acento);
   document.querySelector('meta[name=theme-color]').content = TIENDA.color;
-  document.title = `${TIENDA.nombre} · Ver en mi casa`;
+  document.title = `${TIENDA.nombre} · Lo veo en mi casa`;
   $('marcaNombre').textContent = TIENDA.nombre;
   $('marcaSub').textContent = TIENDA.sub;
   $('pie').textContent = TIENDA.pie;
@@ -415,6 +430,27 @@ function revisarAR() {
   $('copiar2')?.addEventListener('click', () => $('copiarBtn').click());
   track('ar_no_disponible', { enApp });
 }
+
+// App instalable: Android muestra el botón; iPhone, cómo agregarla a inicio.
+if (q.get('origen') === 'app') { try { window.posthog?.register({ abierta_desde: 'app' }); } catch (e) {} track('abre_app'); }
+const instalada = matchMedia('(display-mode: standalone), (display-mode: minimal-ui)').matches || navigator.standalone;
+let pedidoInstalar = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); pedidoInstalar = e;
+  if (!instalada) { $('bloqueInstalar').hidden = false; $('instalarBtn').hidden = false; }
+});
+$('instalarBtn').addEventListener('click', async () => {
+  if (!pedidoInstalar) return;
+  pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice; pedidoInstalar = null;
+  track('instalar_respuesta', { resultado: r.outcome });
+  if (r.outcome === 'accepted') $('bloqueInstalar').hidden = true;
+});
+window.addEventListener('appinstalled', () => { $('bloqueInstalar').hidden = true; track('app_instalada'); });
+if (esIOS && !enApp && !instalada) {
+  $('bloqueInstalar').hidden = false;
+  $('textoInstalar').innerHTML = '<b>Tenela como app</b>Tocá el botón de compartir y elegí «Agregar a inicio».';
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 actualizar();
 </script>

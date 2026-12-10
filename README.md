@@ -1,4 +1,4 @@
-# Ver en mi casa
+# Lo veo en mi casa
 
 Link para ver un mueble u objeto a tamaño real con la cámara del celular (WebXR en Android, Quick Look en iPhone), sin descargar nada. Se elige el tipo, se ponen las medidas en cm y se coloca en el cuarto; con la cámara abierta se arrastra con un dedo y se gira con dos para probarlo en distintos lugares.
 

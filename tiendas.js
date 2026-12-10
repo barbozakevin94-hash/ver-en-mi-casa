@@ -5,12 +5,12 @@
 
 export const GENERICA = {
   id: 'sin-tienda',
-  nombre: 'Ver en mi casa',
+  nombre: 'Lo veo en mi casa',
   sub: 'Probalo a tamaño real antes de comprarlo',
   whatsapp: null,
   color: '#1f3b4d',
   acento: '#8fc1d6',
-  pie: 'Ver en mi casa',
+  pie: 'Lo veo en mi casa',
 };
 
 export const TIENDAS = {
