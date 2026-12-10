@@ -132,6 +132,9 @@ const armar = {
   },
 };
 
+// Las cotas usan MeshStandardMaterial con emisión (y no MeshBasicMaterial):
+// el exportador USDZ de iPhone solo acepta MeshStandardMaterial y descartaba
+// las cotas. Base negra + emisión = se ven igual que la imagen, con o sin luz.
 function etiqueta(THREE, texto, ancho) {
   const alto = ancho * 0.36;
   let mat;
@@ -144,18 +147,23 @@ function etiqueta(THREE, texto, ancho) {
     x.fillStyle = '#12261d'; x.font = 'bold 104px system-ui, Arial, sans-serif';
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(texto, 256, 98);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    mat = new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, name: 'cota' });
+    mat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: t, roughness: 1, metalness: 0, name: 'cota' });
   } else {
-    mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, name: 'cota' });
+    mat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, roughness: 1, name: 'cota' });
   }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto), mat);
-  m.name = 'etiqueta ' + texto;
-  return m;
+  // Dos caras espalda con espalda: se lee derecho de los dos lados
+  // (en iPhone los planos tienen una sola cara visible).
+  const geo = new THREE.PlaneGeometry(ancho, alto);
+  const g = new THREE.Group(); g.name = 'etiqueta ' + texto;
+  const frente = new THREE.Mesh(geo, mat); frente.position.z = 0.001;
+  const dorso = new THREE.Mesh(geo, mat); dorso.rotation.y = Math.PI; dorso.position.z = -0.001;
+  g.add(frente, dorso);
+  return g;
 }
 
 function cotas(THREE, L, P, H, med) {
   const g = new THREE.Group(); g.name = 'cotas';
-  const verde = new THREE.MeshBasicMaterial({ color: 0x1b6b4a, name: 'linea' });
+  const verde = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x1b6b4a, roughness: 1, metalness: 0, name: 'linea' });
   const r = 0.006, sep = 0.1, tic = 0.05;
   const tam = Math.min(0.32, Math.max(0.18, Math.max(L, H, P) * 0.15));
   const linea = (a, b) => {
