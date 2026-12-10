@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Madera Viva · Ver en mi casa</title>
+<meta name="description" content="Elegí tu mueble, poné tus medidas y miralo a tamaño real en tu casa con la cámara del celular.">
+<meta property="og:title" content="Mirá tu mueble a tamaño real en tu casa">
+<meta property="og:description" content="Poné tus medidas y abrí la cámara: ves el mueble en tu espacio antes de encargarlo. Madera Viva, Uruguay.">
+<meta name="theme-color" content="#1b4d3a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: taller de carpintería, cálido y seguro, sin vueltas.
+   IDEA: la hoja de pedido del taller: medidas en grande y el mueble al centro.
+   PICTURE: el visor 3D con el mueble y sus cotas, ocupando el primer plano.
+   COLOUR y TYPE: papel crudo, verde bosque, madera miel; EB Garamond + Inter.
+   LAYOUT: visor arriba, controles en una columna; en pantallas anchas, lado a lado. */
+:root{color-scheme:light dark;--bg:light-dark(#f5efe6,#14120f);--card:light-dark(#fffaf2,#1d1a16);--ink:light-dark(#211a12,#f1e9dc);--soft:light-dark(#6b5d4d,#b5a796);--line:light-dark(#e2d6c4,#3a332b);--verde:light-dark(#1b4d3a,#7fc4a2);--verde-fondo:#1b4d3a;--miel:#b97a3f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"EB Garamond",Georgia,serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--miel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(4vw,16px);background:var(--verde-fondo);color:#f5efe6}
+.marca{display:flex;align-items:center;gap:10px;font-family:"EB Garamond",Georgia,serif;font-size:22px;font-weight:600}
+.marca svg{flex:none}
+.top small{font-size:13px;opacity:.85}
+</style>
+<header class="top">
+  <div class="marca">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="none" stroke="#f5efe6" stroke-width="1.5"/><circle cx="15" cy="15" r="9" fill="none" stroke="#d9b382" stroke-width="1.2"/><circle cx="15" cy="15" r="4" fill="#d9b382"/></svg>
+    <span>Madera Viva</span>
+  </div>
+  <small>Muebles a medida · Uruguay</small>
+</header>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr);max-width:1240px;margin:0 auto}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;padding:24px max(3vw,16px)}}
+.visor{position:relative;background:radial-gradient(120% 90% at 50% 10%,light-dark(#fffaf2,#2a251f),light-dark(#e9dfd0,#171410));border-bottom:1px solid var(--line)}
+@media(min-width:900px){.visor{border:1px solid var(--line);border-radius:18px;overflow:hidden;position:sticky;top:20px;align-self:start}}
+model-viewer{width:100%;height:min(58vh,560px);min-height:340px;display:block;--poster-color:transparent;background:transparent}
+.ar-btn{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:14px 22px;background:var(--verde-fondo);color:#fff;font-weight:600;font-size:16px;box-shadow:0 8px 24px rgba(20,40,30,.35);white-space:nowrap}
+.leyenda{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{white-space:nowrap;background:light-dark(rgba(255,250,242,.92),rgba(29,26,22,.9));border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:13px;color:var(--soft)}
+.pill b{color:var(--ink);font-weight:600}
+.ficha{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:14px 16px 0;background:var(--card);border-top:1px solid var(--line);font-family:"EB Garamond",Georgia,serif;font-size:clamp(26px,4vw,34px);line-height:1.1}
+.ficha small{font:600 15px/1.3 Inter,system-ui,sans-serif;color:var(--verde);flex-basis:100%}
+.ficha span{font:500 13px/1.4 Inter,system-ui,sans-serif;color:var(--soft)}
+.cautela{margin:0;padding:6px 16px 14px;font-size:13px;color:var(--soft);background:var(--card)}
+.ar-btn[aria-disabled=true]{opacity:.6;pointer-events:none}
+.cargando{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);font-size:14px;pointer-events:none}
+</style>
+<main class="app">
+<section class="visor" aria-label="Vista del mueble">
+  <model-viewer id="mv" camera-controls touch-action="pan-y" shadow-intensity="1" shadow-softness=".8" exposure="1.05" environment-image="neutral" ar ar-modes="webxr quick-look" ar-scale="fixed" quick-look-browsers="safari chrome" ar-placement="floor" camera-orbit="-24deg 70deg 112%" interaction-prompt="none" alt="Mueble en 3D con sus medidas">
+    <button slot="ar-button" class="ar-btn" id="arBtn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 7l5 3v5l-5 3-5-3v-5z"/></svg>
+      Ver en mi casa
+    </button>
+  </model-viewer>
+  <div class="cargando" id="cargando">Armando el modelo…</div>
+  <div class="leyenda"><span class="pill"><b>Según tus medidas</b> · forma aproximada</span><span class="pill" id="refPill" hidden></span></div>
+  <div class="ficha" id="medidaGrande"></div>
+  <p class="cautela" id="cautela">La colocación con la cámara puede variar unos centímetros. Antes de encargar, confirmá el espacio con una cinta.</p>
+</section>
+
+<style>
+.panel{padding:22px max(4vw,16px) 40px;display:grid;gap:22px}
+@media(min-width:900px){.panel{padding:4px 0 40px}}
+.panel h1{font-size:clamp(30px,4vw,42px)}
+.panel .bajada{color:var(--soft);margin:8px 0 0;max-width:60ch}
+.bloque h2{font-size:22px;margin-bottom:10px}
+.tipos{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;scrollbar-width:none}
+.tipos button{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;min-height:44px;font-size:15px}
+.tipos button[aria-pressed=true]{background:var(--verde-fondo);border-color:var(--verde-fondo);color:#fff}
+.medidas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.medidas label{display:grid;gap:6px;font-size:13px;color:var(--soft)}
+.campo{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.campo input{width:100%;border:0;background:transparent;padding:12px 4px 12px 12px;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.campo input:focus{outline:none}
+.campo:focus-within{outline:3px solid var(--miel);outline-offset:1px}
+.campo span{padding-right:12px;color:var(--soft);font-size:14px}
+.ayuda{font-size:13px;color:var(--soft);margin:8px 0 0}
+.error{font-size:14px;color:light-dark(#a3261b,#ff8f80);margin:8px 0 0;font-weight:500}
+.campo.mal{border-color:light-dark(#a3261b,#ff8f80)}
+.fila{display:flex;flex-wrap:wrap;gap:10px}
+.madera{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px 6px 6px;min-height:44px}
+.madera i{width:30px;height:30px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
+.madera[aria-pressed=true]{border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde)}
+.opcion{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;min-height:44px}
+.opcion[aria-pressed=true]{border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde)}
+.foto{display:flex;align-items:center;gap:12px;border:1px dashed var(--line);border-radius:12px;padding:12px;background:var(--card)}
+.foto input{font-size:14px;width:100%}
+</style>
+<section class="panel">
+  <div>
+    <h1>Miralo en tu casa antes de encargarlo</h1>
+    <p class="bajada">Elegí el mueble, poné tus medidas en centímetros y tocá «Ver en mi casa»: la cámara te lo muestra a tamaño real en el lugar donde va.</p>
+  </div>
+
+  <div class="bloque">
+    <h2>¿Qué mueble?</h2>
+    <div class="tipos" id="tipos" role="group" aria-label="Tipo de mueble"></div>
+  </div>
+
+  <div class="bloque">
+    <h2>Tus medidas</h2>
+    <div class="medidas">
+      <label><span id="nomL">Largo</span><div class="campo"><input id="l" type="number" inputmode="numeric" min="10" max="400"><span>cm</span></div></label>
+      <label>Profundidad<div class="campo"><input id="p" type="number" inputmode="numeric" min="10" max="400"><span>cm</span></div></label>
+      <label>Alto<div class="campo"><input id="h" type="number" inputmode="numeric" min="10" max="300"><span>cm</span></div></label>
+    </div>
+    <p class="error" id="errorMedidas" role="alert" hidden></p>
+    <p class="ayuda" id="ayudaMedidas"></p>
+  </div>
+
+  <div class="bloque" id="bloqueMadera">
+    <h2>Madera</h2>
+    <div class="fila" id="maderas" role="group" aria-label="Tono de madera"></div>
+  </div>
+
+  <div class="bloque" id="bloqueEstructura">
+    <h2>Estructura</h2>
+    <div class="fila" role="group" aria-label="Estructura">
+      <button class="opcion" data-est="hierro" aria-pressed="true">Hierro negro</button>
+      <button class="opcion" data-est="madera" aria-pressed="false">Toda de madera</button>
+    </div>
+  </div>
+
+  <div class="bloque" id="bloqueFoto" hidden>
+    <h2>Foto del objeto (opcional)</h2>
+    <label class="foto"><input type="file" id="foto" accept="image/*"></label>
+    <p class="ayuda">La foto va al frente. Usá una de frente y recortada: las medidas son las que pongas arriba.</p>
+  </div>
+
+  <div class="bloque">
+    <div class="fila">
+      <button class="opcion" id="cotasBtn" aria-pressed="true">Mostrar medidas en la cámara</button>
+    </div>
+  </div>
+
+<style>
+.acciones{display:grid;gap:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:14px;min-height:52px;padding:12px 18px;font-weight:600;font-size:16px;border:1px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink)}
+.btn.wa{background:#1f8f55;border-color:#1f8f55;color:#fff}
+.aviso{border-radius:14px;padding:14px 16px;background:light-dark(#fff4dc,#2d2616);border:1px solid light-dark(#ecd49b,#5b4a22);font-size:14px}
+.aviso p{margin:0 0 8px}
+.aviso .fila .btn{min-height:44px;font-size:14px;padding:8px 14px}
+.qr{display:flex;gap:16px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--card)}
+.qr #qr{flex:none;background:#fff;padding:8px;border-radius:8px;line-height:0}
+.qr p{margin:0;font-size:14px;color:var(--soft)}
+.qr b{color:var(--ink);display:block;font-size:16px;margin-bottom:4px}
+.toast{position:fixed;left:50%;bottom:20px;visibility:hidden;transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;transition:transform .25s;z-index:9}
+.toast.on{visibility:visible;transform:translateX(-50%) translateY(0)}
+footer{padding:20px max(4vw,16px) 36px;color:var(--soft);font-size:13px;text-align:center}
+</style>
+  <div class="aviso" id="avisoNav" hidden></div>
+  <div class="qr" id="bloqueQR" hidden>
+    <div id="qr"></div>
+    <p><b>Abrilo en tu celular</b>Escaneá el código con la cámara del celular para ver el mueble en tu casa.</p>
+  </div>
+
+  <div class="acciones">
+    <a class="btn wa" id="waBtn" href="#" target="_blank" rel="noopener">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.6-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>
+      Lo quiero: pedir precio por WhatsApp
+    </a>
+    <button class="btn" id="copiarBtn">Copiar el link con estas medidas</button>
+  </div>
+</section>
+</main>
+<footer>Madera Viva · WhatsApp 097 773 384 · Envíos a todo Uruguay. El modelo respeta tus medidas; la forma y la terminación son de referencia.</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.183.2/examples/jsm/"}}
+</script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer-module.min.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { armarModelo, TIPOS, MADERAS } from './builder.js';
+
+const COMERCIO = { nombre: 'Madera Viva', whatsapp: '59897773384', id: 'madera-viva' };
+const LIM = { l: [10, 400], p: [10, 400], h: [10, 300] };
+const SIN_ESTRUCTURA = ['sillon', 'caja'];
+const $ = (id) => document.getElementById(id);
+const mv = $('mv');
+const ua = navigator.userAgent;
+const esIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const esAndroid = /Android/i.test(ua);
+const esMovil = esIOS || esAndroid;
+const enApp = /WhatsApp|FBAN|FBAV|Instagram|Line\/|; wv\)/i.test(ua) || (esIOS && !/Safari\//.test(ua));
+
+// Estado inicial desde la URL (así el agente de WhatsApp puede armar el link). Todo se valida.
+const q = new URLSearchParams(location.search);
+const entero = (k, d) => { const v = Number(q.get(k)); return Number.isInteger(v) && v >= LIM[k][0] && v <= LIM[k][1] ? v : d; };
+const tipo0 = Object.hasOwn(TIPOS, q.get('t') || '') ? q.get('t') : 'mesa';
+const st = {
+  tipo: tipo0,
+  l: entero('l', TIPOS[tipo0].l), p: entero('p', TIPOS[tipo0].p), h: entero('h', TIPOS[tipo0].h),
+  madera: Object.hasOwn(MADERAS, q.get('m') || '') ? q.get('m') : 'miel',
+  hierro: ['hierro', 'madera'].includes(q.get('e')) ? q.get('e') === 'hierro' : TIPOS[tipo0].hierro,
+  cotas: q.get('c') !== '0',
+  ref: /^[A-Za-z0-9-]{1,24}$/.test(q.get('ref') || '') ? q.get('ref') : '',
+};
+let foto = null, colorFoto = null;
+
+function track(evento, datos = {}) {
+  const ev = { evento, comercio: COMERCIO.id, ref: st.ref || null, tipo: st.tipo, ...datos };
+  try { window.posthog?.capture(evento, ev); } catch (e) {}
+  console.log('[evento]', ev);
+}
+
+// Controles
+$('tipos').innerHTML = Object.entries(TIPOS).map(([k, t]) => `<button data-tipo="${k}" aria-pressed="${k === st.tipo}">${t.nombre}</button>`).join('');
+$('maderas').innerHTML = Object.entries(MADERAS).map(([k, m]) => `<button class="madera" data-madera="${k}" aria-pressed="${k === st.madera}"><i style="background:linear-gradient(135deg,${m.base},${m.veta})"></i>${m.nombre}</button>`).join('');
+
+function pintarControles() {
+  for (const b of $('tipos').children) b.setAttribute('aria-pressed', b.dataset.tipo === st.tipo);
+  for (const b of $('maderas').children) b.setAttribute('aria-pressed', b.dataset.madera === st.madera);
+  for (const b of document.querySelectorAll('[data-est]')) b.setAttribute('aria-pressed', (b.dataset.est === 'hierro') === st.hierro);
+  $('cotasBtn').setAttribute('aria-pressed', st.cotas);
+  for (const k of ['l', 'p', 'h']) if (document.activeElement !== $(k)) $(k).value = st[k];
+  $('bloqueEstructura').hidden = SIN_ESTRUCTURA.includes(st.tipo);
+  $('bloqueMadera').hidden = st.tipo === 'caja';
+  $('bloqueFoto').hidden = st.tipo !== 'caja';
+  $('ayudaMedidas').textContent = st.tipo === 'caja'
+    ? 'Para cualquier objeto: heladera, placard, cuadro, lo que quieras probar. Medilo con cinta y cargalo.'
+    : `Si no sabés las medidas, dejá las sugeridas y movelas hasta que te quede bien en la cámara.`;
+  const nomL = ['mesa', 'ratona', 'banco', 'escritorio'].includes(st.tipo) ? 'Largo' : 'Ancho';
+  $('nomL').textContent = nomL; NOMBRES.l = nomL.toLowerCase();
+  $('medidaGrande').innerHTML = `<small>${TIPOS[st.tipo].nombre}</small>${st.l} × ${st.p} × ${st.h} cm<span>${nomL.toLowerCase()} × profundidad × alto</span>`;
+  $('refPill').hidden = !st.ref; $('refPill').textContent = st.ref ? `Ref. ${st.ref}` : '';
+}
+
+$('tipos').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tipo]'); if (!b) return;
+  const t = TIPOS[b.dataset.tipo];
+  Object.assign(st, { tipo: b.dataset.tipo, l: t.l, p: t.p, h: t.h, hierro: t.hierro });
+  actualizar();
+});
+$('maderas').addEventListener('click', (e) => { const b = e.target.closest('[data-madera]'); if (b) { st.madera = b.dataset.madera; actualizar(); } });
+document.querySelectorAll('[data-est]').forEach((b) => b.addEventListener('click', () => { st.hierro = b.dataset.est === 'hierro'; actualizar(); }));
+$('cotasBtn').addEventListener('click', () => { st.cotas = !st.cotas; actualizar(); });
+const NOMBRES = { l: 'largo', p: 'profundidad', h: 'alto' };
+function validarCampo(k) {
+  const v = Number($(k).value), ok = Number.isInteger(v) && v >= LIM[k][0] && v <= LIM[k][1];
+  $(k).closest('.campo').classList.toggle('mal', !ok);
+  return ok ? v : null;
+}
+function mostrarErrores() {
+  const malos = ['l', 'p', 'h'].filter((k) => $(k).closest('.campo').classList.contains('mal'));
+  $('errorMedidas').hidden = !malos.length;
+  $('errorMedidas').textContent = malos.map((k) => `El ${NOMBRES[k]} tiene que ser un número entero entre ${LIM[k][0]} y ${LIM[k][1]} cm.`).join(' ');
+}
+for (const k of ['l', 'p', 'h']) {
+  $(k).addEventListener('input', () => {
+    const v = validarCampo(k); mostrarErrores();
+    if (v !== null && v !== st[k]) { st[k] = v; actualizar(); }
+  });
+  $(k).addEventListener('blur', () => { $(k).value = st[k]; validarCampo(k); mostrarErrores(); });
+}
+$('foto').addEventListener('change', () => {
+  const f = $('foto').files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'), s = Math.min(1, 1024 / Math.max(img.width, img.height));
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, 2).data; let r = 0, gg = 0, b = 0, n = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+    colorFoto = new THREE.Color(r / n / 255, gg / n / 255, b / n / 255).convertSRGBToLinear();
+    foto = new THREE.CanvasTexture(c); foto.colorSpace = THREE.SRGBColorSpace;
+    URL.revokeObjectURL(img.src);
+    actualizar();
+    track('foto_subida');
+  };
+  img.src = URL.createObjectURL(f);
+});
+
+// Link y WhatsApp
+function linkActual() {
+  const u = new URL(location.href.split('?')[0].split('#')[0]);
+  const p = { v: 1, t: st.tipo, l: st.l, p: st.p, h: st.h };
+  if (st.tipo !== 'caja') p.m = st.madera;
+  if (!SIN_ESTRUCTURA.includes(st.tipo)) p.e = st.hierro ? 'hierro' : 'madera';
+  if (!st.cotas) p.c = 0;
+  if (st.ref) p.ref = st.ref;
+  u.search = new URLSearchParams(p).toString();
+  return u.toString();
+}
+function mensajeWA() {
+  const t = TIPOS[st.tipo].nombre.toLowerCase();
+  let det = st.tipo === 'caja' ? '' : `, madera ${MADERAS[st.madera].nombre.toLowerCase()}`;
+  if (!SIN_ESTRUCTURA.includes(st.tipo)) det += st.hierro ? ' con estructura de hierro' : ', toda de madera';
+  return `Hola! Lo vi en mi casa con la cámara y me gusta: ${t} de ${st.l} cm de ${NOMBRES.l} × ${st.p} cm de profundidad × ${st.h} cm de alto${det}. ¿Me pasás el precio?` +
+    (st.ref ? `\nRef: ${st.ref}` : '') + `\n${linkActual()}`;
+}
+$('waBtn').addEventListener('click', () => { $('waBtn').href = `https://wa.me/${COMERCIO.whatsapp}?text=${encodeURIComponent(mensajeWA())}`; track('click_whatsapp', { l: st.l, p: st.p, h: st.h, madera: st.madera }); });
+$('copiarBtn').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(linkActual()); aviso('Link copiado'); }
+  catch (e) { aviso('No se pudo copiar: mantené apretada la barra de direcciones'); }
+});
+function aviso(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(aviso.t); aviso.t = setTimeout(() => el.classList.remove('on'), 2200); }
+
+// Modelo 3D
+const exportador = new GLTFExporter();
+let urlModelo = null, pendiente = 0;
+async function generar() {
+  const n = ++pendiente;
+  const { escena } = armarModelo(THREE, { tipo: st.tipo, l: st.l, p: st.p, h: st.h }, { madera: st.madera, hierro: st.hierro, cotas: st.cotas, foto, colorFoto });
+  const glb = await exportador.parseAsync(escena, { binary: true });
+  if (n !== pendiente) return;
+  const nueva = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+  mv.src = nueva;
+  if (urlModelo) setTimeout((u) => URL.revokeObjectURL(u), 4000, urlModelo);
+  urlModelo = nueva;
+}
+let tGen;
+function actualizar() {
+  $('arBtn').setAttribute('aria-disabled', 'true');
+  $('arBtn').lastChild.textContent = ' Actualizando…';
+  pintarControles();
+  history.replaceState(null, '', linkActual());
+  clearTimeout(tGen); tGen = setTimeout(generar, 180);
+}
+
+let primera = true;
+mv.addEventListener('load', () => {
+  $('cargando').hidden = true;
+  if (pendiente && mv.src === urlModelo) { $('arBtn').removeAttribute('aria-disabled'); $('arBtn').lastChild.textContent = ' Ver en mi casa'; }
+  if (primera) { primera = false; track('vista_3d'); setTimeout(revisarAR, 900); }
+});
+mv.addEventListener('ar-status', (e) => {
+  if (e.detail.status === 'session-started') track('ar_inicio', { modo: 'webxr' });
+  if (e.detail.status === 'object-placed') track('ar_colocado', { modo: 'webxr' });
+  if (e.detail.status === 'failed') { track('ar_fallo'); aviso('Este celular no pudo abrir la cámara en 3D'); }
+});
+$('arBtn').addEventListener('click', () => { if (esIOS) track('ar_intento', { modo: 'quick-look' }); });
+
+function revisarAR() {
+  const av = $('avisoNav');
+  if (!esMovil) {
+    $('bloqueQR').hidden = false;
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    s.onload = () => { new QRCode($('qr'), { text: linkActual(), width: 112, height: 112 }); };
+    document.head.appendChild(s);
+    return;
+  }
+  if (mv.canActivateAR) return;
+  const intent = `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+  av.hidden = false;
+  av.innerHTML = esAndroid && enApp
+    ? `<p><b>Para usar la cámara, abrilo en Chrome.</b> El navegador de esta app no deja abrirla.</p><div class="fila"><a class="btn" href="${intent}">Abrir en Chrome</a><button class="btn" id="copiar2">Copiar link</button></div>`
+    : esIOS && enApp
+      ? `<p><b>Para usar la cámara, abrilo en Safari:</b> tocá el botón de compartir o los tres puntos y elegí «Abrir en Safari».</p><div class="fila"><button class="btn" id="copiar2">Copiar link</button></div>`
+      : `<p>Este celular no tiene realidad aumentada. Podés girar el mueble en 3D y ver sus medidas igual.</p>`;
+  $('copiar2')?.addEventListener('click', () => $('copiarBtn').click());
+  track('ar_no_disponible', { enApp });
+}
+
+actualizar();
+</script>
+</body>
+</html>
