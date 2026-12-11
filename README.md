@@ -1,5 +1,7 @@
 # Lo veo en mi casa
 
+**App publicada:** https://lo-veo-en-mi-casa.barbozakevin94.workers.dev (Cloudflare; cada push a `main` se publica solo). GitHub Pages queda solo como copia sin servidor.
+
 Link para ver un mueble u objeto a tamaño real con la cámara del celular (WebXR en Android, Quick Look en iPhone), sin descargar nada. Se elige el tipo, se ponen las medidas en cm y se coloca en el cuarto; con la cámara abierta se arrastra con un dedo y se gira con dos para probarlo en distintos lugares.
 
 - **Sin tienda** (`/`): genérica. El botón de WhatsApp manda las medidas y el link a quien elija la persona.
