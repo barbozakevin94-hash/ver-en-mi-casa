@@ -525,6 +525,20 @@ let urlModelo = null, pendiente = 0;
 // El objeto creado con IA se lleva a tus medidas. Si sus proporciones difieren más de 10 %
 // de las tuyas, por defecto se mantiene la forma (escala pareja según tu medida más grande)
 // y se avisa; la persona puede forzar las tres medidas.
+// Las cotas se arman aparte y se guardan por medida: al abrir un link se preparan
+// mientras el objeto todavía se está bajando.
+let cotasGuardadas = { clave: '', glb: null };
+function cotasGLB(m) {
+  const r = { l: Math.round(m.l * 10) / 10, p: Math.round(m.p * 10) / 10, h: Math.round(m.h * 10) / 10 };
+  const clave = `${r.l}|${r.p}|${r.h}`;
+  if (cotasGuardadas.clave !== clave) {
+    const escena = new THREE.Scene();
+    escena.add(cotas(THREE, r.l / 100, r.p / 100, r.h / 100, r));
+    cotasGuardadas = { clave, glb: exportador.parseAsync(escena, { binary: true }).then(leerGLB) };
+  }
+  return cotasGuardadas.glb;
+}
+
 async function glbIA() {
   const { min, max } = modeloIA.caja;
   const t0 = { x: max[0] - min[0], y: max[1] - min[1], z: max[2] - min[2] };
@@ -540,11 +554,7 @@ async function glbIA() {
   let glb = envolverGLB(modeloIA.glb, [s.x, s.y, s.z], traslacion);
   const real = { l: t0.x * s.x * 100, p: t0.z * s.z * 100, h: t0.y * s.y * 100 };
   ajusteInfo = { deforma, real };
-  if (st.cotas) {
-    const escena = new THREE.Scene();
-    escena.add(cotas(THREE, real.l / 100, real.p / 100, real.h / 100, real));
-    glb = combinarGLB(glb, leerGLB(await exportador.parseAsync(escena, { binary: true })));
-  }
+  if (st.cotas) glb = combinarGLB(glb, await cotasGLB(real));
   return escribirGLB(glb);
 }
 
@@ -646,7 +656,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 
 pintarFotos();
 pintarMisObjetos();
-if (objURL) abriendo = objURL;
+if (objURL) { abriendo = objURL; if (st.cotas && medidasCompletas()) cotasGLB(st); }
 actualizar();
 if (st.modo === 'foto') consultarServidor();
 // Un link con ?obj= abre ese objeto; si no, se retoma el que se estaba creando.
