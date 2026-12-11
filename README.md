@@ -61,9 +61,20 @@ Eventos nuevos: `modo`, `foto_agregada`, `link_fotos`, `objeto_pedido`, `objeto_
 - **Versión liviana**: el celular que creó el objeto recomprime sus texturas a JPEG (color hasta 2048 px, el resto hasta 1024) y la sube a `/api/aligerado/:id`. El servidor verifica que la forma sea idéntica byte por byte y desde ahí la sirve a todos con caché permanente. Meshy se pide sin mapas PBR (eran 5,7 MB de 9,4 MB).
 - **Service worker**: librerías y objetos livianos desde la caché del celular; la página desde la red (si tarda más de 3 s, lo guardado).
 
-## Visor vacío (sala de ejemplo)
+## Visor vacío: la sala de ejemplo
 
-Mientras no hay nada para mostrar (al abrir en «Buscar con IA», o en «Desde una foto» sin medidas), el visor muestra una sala real donde un sillón aparece a tamaño real con sus cotas, como en la cámara. Las dos fotos (la sala con el sillón y la misma sala vacía) se hicieron con Higgsfield (Nano Banana Pro) y están en `img/escena-1/` (WebP de 700, 1000 y 1400 px; la sala vacía es solo el recorte del sillón, 5 KB). La retícula del piso es el círculo del logo; las cotas y la animación son SVG y CSS (`.vacia` en `index.html`), se ven una vez y respetan «reducir movimiento». `visorVacio()` en `src/app.js` la prende y la apaga. Si se cambian las fotos, usar una carpeta nueva (`escena-2`): `/img/*` tiene caché de un año. La imagen para compartir es `og-sala.jpg`.
+Mientras no hay nada para mostrar (al abrir en «Buscar con IA», o en «Desde una foto» sin medidas), el visor muestra una sala real donde la persona elige qué ver (Sillón, Mesa, Rack de TV, Estantería u «Otro objeto») y el objeto aparece a tamaño real con sus cotas, como en la cámara. «Probarlo en mi casa» pasa a «Elegir un mueble» con ese tipo y sus medidas típicas (`TIPOS` en `builder.js`).
+
+- **Fotos**: hechas con Higgsfield (Nano Banana Pro): la sala vacía y la misma sala con cada objeto. En `img/escena-2/` están la sala (WebP de 700, 1000 y 1400 px) y solo el recorte de cada objeto con transparencia (14 a 77 KB), con los bordes corregidos para que coincidan con la sala.
+- **Velocidad**: las fotos se piden solo si la sala se va a ver y antes que las librerías 3D (la sala aparece en ~1 s con 4G bueno y ~3 s con 4G lento). Los otros objetos se bajan solos unos segundos después, salvo con «ahorro de datos».
+- **Animación**: la retícula del piso es el círculo del logo; las cotas son SVG. Se ve una vez por objeto y respeta «reducir movimiento». Las posiciones de cada objeto están en `DEMO` (`src/app.js`).
+- Si se cambian las fotos, usar una carpeta nueva (`escena-3`): `/img/*` tiene caché de un año.
+
+## Debajo de la app
+
+«Así de simple» (3 pasos), «Probá lo que quieras» (12 objetos con medidas típicas que arrancan el modo que corresponde), por qué usarla, preguntas frecuentes y el cierre. Se ocultan en las tiendas (`?tienda=`), en la app instalada y en los links de un objeto (`?obj=`). En el celular, cuando el visor queda arriba y hay un objeto listo, aparece una barra fija con «Ver en mi casa». La imagen para compartir es `og-sala.jpg`.
+
+Eventos nuevos: `demo_objeto`, `demo_otro`, `probar_rapido` (con `objeto` y `desde`: sala o lista), `barra_ar`, `cierre_click`.
 
 ## Fotos desde un link
 

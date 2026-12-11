@@ -107,6 +107,8 @@ function pintarControles() {
   for (const k of ['l', 'p', 'h']) {
     if (document.activeElement !== $(k)) $(k).value = st[k] == null ? '' : fmt(st[k]);
   }
+  // En «Buscar con IA» las medidas aparecen recién al probar una opción.
+  $('bloqueMedidas').hidden = $('bloqueCotas').hidden = buscar_ && opcionSel < 0;
   $('bloqueTipos').hidden = !mueble_ || st.soloMedir;
   $('bloqueEstructura').hidden = !mueble_ || SIN_ESTRUCTURA.includes(st.tipo);
   $('bloqueMadera').hidden = !mueble_ || st.tipo === 'caja';
@@ -151,7 +153,7 @@ function pintarFicha() {
   const m = conIA && ajusteInfo ? ajusteInfo.real : st;
   const titulo = st.modo === 'buscar' ? (opciones[opcionSel]?.titulo || 'Elegí una opción')
     : foto_ ? (conIA ? modeloIA.nombre : ($('nombreObj').value.trim() || 'Tu objeto'))
-      : st.soloMedir ? 'Lo que querés medir' : TIPOS[st.tipo].nombre;
+      : st.soloMedir ? (st.etiqueta || 'Lo que querés medir') : TIPOS[st.tipo].nombre;
   const cifras = medidasCompletas() ? `${fmt(m.l)} × ${fmt(m.p)} × ${fmt(m.h)} cm` : '— × — × — cm';
   $('medidaGrande').innerHTML = `<small>${esc(titulo)}</small>${cifras}<span>${esc(NOMBRES.l)} × profundidad × alto</span>`;
 }
@@ -160,7 +162,7 @@ function cambiarModo(m, soloMedir = false) {
   if (st.modo === m && (m !== 'medidas' || st.soloMedir === soloMedir)) return;
   const clave = (modo, solo) => (modo === 'medidas' && solo ? 'medir' : modo);
   guardadas[clave(st.modo, st.soloMedir)] = { l: st.l, p: st.p, h: st.h, tipo: st.tipo };
-  st.modo = m; st.soloMedir = m === 'medidas' && soloMedir;
+  st.modo = m; st.soloMedir = m === 'medidas' && soloMedir; st.etiqueta = null;
   const g = guardadas[clave(m, st.soloMedir)];
   if (st.soloMedir) st.tipo = 'caja';
   else if (m === 'medidas' && st.tipo === 'caja' && !g) st.tipo = 'mesa';
@@ -824,7 +826,7 @@ async function glbIA() {
 }
 
 // Sin objeto para mostrar, el visor muestra la sala de ejemplo (ver .vacia en index.html).
-function visorVacio(si) { $('visor').classList.toggle('vacio', si); }
+function visorVacio(si) { $('visor').classList.toggle('vacio', si); if (si) { $('barraAR').hidden = true; window.__cargarSala?.(); } }
 function vaciarVisor(texto) {
   ajusteInfo = null; pintarAjuste();
   mv.removeAttribute('src'); urlModelo = null; visorVacio(true);
@@ -885,6 +887,101 @@ mv.addEventListener('ar-status', (e) => {
 });
 $('arBtn').addEventListener('click', () => { if (esIOS) track('ar_intento', { modo_ar: 'quick-look', obj: st.obj }); });
 
+// --- Sala de ejemplo: la persona elige qué objeto ver (fotos hechas con Higgsfield) y lo prueba en su casa ---
+// caja: dónde va el recorte del objeto (% de la sala); ancho: [y, x0, x1, x del número]; alto: [x, y0, y1, x e y del número, número a la derecha]
+const DEMO = {
+  sillon: { caja: [23.5, 42, 62.5, 30.64], px: [625, 306], ancho: [42.6, 25, 78.2, 51.6], alto: [80.5, 46.2, 67.2, 81.6, 56.7, 1], ext: 'M25 43.6V51M78.2 43.6V51M72 46.2H79.6M78.4 67.2H79.6', ret: [51.6, 65, 26, 2.6] },
+  mesa: { caja: [11.57, 37, 82.43, 43], px: [824, 430], ancho: [57.8, 21, 82.4, 51.7], alto: [84.8, 51.8, 77.1, 84.8, 64.5, 0], ext: 'M21 55.9V56.7M82.4 55.9V56.7M82.7 51.8H83.8M76.2 77.1H83.8', ret: [51.7, 73, 34, 4.5] },
+  rack: { caja: [27.14, 36.29, 47.86, 31.71], px: [479, 317], ancho: [68.6, 29, 71.3, 50.15], alto: [73.4, 54.7, 65.4, 74.4, 60.05, 1], ext: 'M29 66V67.6M71.3 66V67.6M71.6 54.7H72.5M71.6 65.4H72.5', ret: [50.15, 64.2, 22, 2.2] },
+  estante: { caja: [37.5, 23.07, 27.5, 45.5], px: [275, 455], ancho: [22.4, 38.8, 61, 49.9], alto: [63.6, 25.4, 64.9, 64.6, 45.15, 1], ext: 'M38.8 23.2V24.9M61 23.2V24.9M61.3 25.4H62.6M61.3 64.9H62.6', ret: [49.9, 64, 13, 1.5] },
+};
+let demo = 'sillon';
+function pintarDemo() {
+  const d = DEMO[demo], t = TIPOS[demo], e = $('escena');
+  const [ox, oy, ow, oh] = d.caja, [ay, ax0, ax1, apx] = d.ancho, [hx, hy0, hy1, hpx, hpy, der] = d.alto, [cx, cy, rx, ry] = d.ret;
+  e.style.cssText = `--ox:${ox}%;--oy:${oy}%;--ow:${ow}%;--oh:${oh}%`;
+  $('trazoAncho').setAttribute('d', `M${ax0} ${ay}H${ax1}`);
+  $('tickAncho').setAttribute('d', `M${ax0} ${ay - 1.1}V${ay + 1.1}M${ax1} ${ay - 1.1}V${ay + 1.1}`);
+  $('trazoAlto').setAttribute('d', `M${hx} ${hy0}V${hy1}`);
+  $('tickAlto').setAttribute('d', `M${hx - 1} ${hy0}H${hx + 1}M${hx - 1} ${hy1}H${hx + 1}`);
+  $('trazoExt').setAttribute('d', d.ext);
+  const escala = [1, 0.615, 0.092, 1];
+  e.querySelectorAll('.reticula ellipse, .pulso').forEach((el, i) => {
+    el.setAttribute('cx', cx); el.setAttribute('cy', cy);
+    el.setAttribute('rx', rx * escala[i]); el.setAttribute('ry', ry * (i === 2 ? 0.19 : escala[i]));
+  });
+  Object.assign($('pillAncho').style, { left: apx + '%', top: ay + '%' });
+  Object.assign($('pillAlto').style, { left: hpx + '%', top: hpy + '%' });
+  $('pillAlto').classList.toggle('der', !!der);
+  $('pillAncho').textContent = `${fmt(t.l)} cm`;
+  $('pillAlto').textContent = `${fmt(t.h)} cm`;
+}
+async function elegirDemo(k) {
+  if (k === demo || !DEMO[k]) return;
+  demo = k;
+  const t = TIPOS[k], e = $('escena'), img = $('escenaObj');
+  for (const b of $('demoChips').querySelectorAll('[data-demo]')) if (b.dataset.demo !== 'otro') b.setAttribute('aria-pressed', b.dataset.demo === k);
+  $('demoNombre').textContent = t.nombre;
+  $('demoMedidas').textContent = `${fmt(t.l)} × ${fmt(t.p)} × ${fmt(t.h)} cm`;
+  e.classList.add('cambiando'); e.classList.remove('anima');
+  img.src = `img/escena-2/${k}.webp`; img.width = DEMO[k].px[0]; img.height = DEMO[k].px[1];
+  try { await img.decode(); } catch (er) { /* se ve igual cuando cargue */ }
+  if (demo !== k) return;
+  pintarDemo();
+  e.classList.remove('cambiando'); void e.offsetWidth; e.classList.add('anima');
+  track('demo_objeto', { objeto: k });
+}
+$('demoChips').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-demo]'); if (!b) return;
+  if (b.dataset.demo !== 'otro') { elegirDemo(b.dataset.demo); return; }
+  track('demo_otro');
+  $('modos').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  aviso('Escribí qué querés, subí una foto o poné sus medidas');
+});
+// Probar en tu casa un mueble con medidas típicas (desde la sala o desde la lista de abajo).
+function probarTipo(tipo, desde) {
+  const t = TIPOS[tipo];
+  cambiarModo('medidas');
+  Object.assign(st, { tipo, l: t.l, p: t.p, h: t.h, hierro: t.hierro });
+  revelarProximo = true; actualizar();
+  if (desde !== 'sala') window.scrollTo({ top: 0, behavior: 'smooth' });
+  aviso('Tocá «Ver en mi casa» para abrir la cámara');
+  track('probar_rapido', { objeto: tipo, desde });
+}
+$('demoProbar').addEventListener('click', () => probarTipo(demo, 'sala'));
+$('rapidos').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tipoRapido) { probarTipo(b.dataset.tipoRapido, 'lista'); return; }
+  cambiarModo('medidas', true);
+  Object.assign(st, { tipo: 'caja', l: Number(b.dataset.l), p: Number(b.dataset.p), h: Number(b.dataset.h) });
+  st.etiqueta = b.dataset.caja;
+  revelarProximo = true; actualizar();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  aviso('Cambiá las medidas por las tuyas y tocá «Ver en mi casa»');
+  track('probar_rapido', { objeto: b.dataset.caja, desde: 'lista' });
+});
+$('cierreBtn').addEventListener('click', () => { track('cierre_click'); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+// Las otras fotos se bajan sin apuro cuando la sala ya se vio (no en «ahorro de datos»).
+if ($('escena').dataset.cargada && !navigator.connection?.saveData) {
+  setTimeout(() => { for (const k of Object.keys(DEMO)) if (k !== demo) new Image().src = `img/escena-2/${k}.webp`; }, 4500);
+}
+
+// Botón fijo «Ver en mi casa» en el celular, cuando el visor quedó arriba y hay un objeto listo.
+var visorEnPantalla = true;
+function pintarBarra() {
+  const ver = !visorEnPantalla && !$('visor').classList.contains('vacio') && !!urlModelo && $('arBtn').getAttribute('aria-disabled') !== 'true';
+  $('barraAR').hidden = !ver;
+  if (!ver) return;
+  $('barraNombre').textContent = $('medidaGrande').querySelector('small')?.textContent || 'Tu objeto';
+  $('barraMedidas').textContent = medidasCompletas() ? `${fmt(st.l)} × ${fmt(st.p)} × ${fmt(st.h)} cm` : '';
+}
+if ('IntersectionObserver' in window) new IntersectionObserver(([en]) => { visorEnPantalla = en.isIntersecting; pintarBarra(); }, { threshold: 0.2 }).observe(mv);
+mv.addEventListener('load', pintarBarra);
+$('barraBtn').addEventListener('click', () => {
+  track('barra_ar', { puede_ar: !!mv.canActivateAR });
+  if (mv.canActivateAR) mv.activateAR(); else window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
 function revisarAR() {
   const av = $('avisoNav');
   if (!esMovil) {
@@ -910,6 +1007,7 @@ function revisarAR() {
 // App instalable: Android muestra el botón; iPhone, cómo agregarla a inicio.
 if (q.get('origen') === 'app') { try { window.posthog?.register({ abierta_desde: 'app' }); } catch (e) {} track('abre_app'); }
 const instalada = matchMedia('(display-mode: standalone), (display-mode: minimal-ui)').matches || navigator.standalone;
+$('vender').hidden = TIENDA !== GENERICA || !!instalada || !!objURL;
 let pedidoInstalar = null;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault(); pedidoInstalar = e;

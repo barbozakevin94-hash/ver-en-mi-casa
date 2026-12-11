@@ -10,7 +10,7 @@
 <meta property="og:description" content="Poné las medidas y abrí la cámara: ves el sillón, la mesa o lo que sea en tu espacio. Sin descargar nada.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://lo-veo-en-mi-casa.barbozakevin94.workers.dev/og-sala.jpg">
-<meta property="og:image:alt" content="Un sillón en un living con sus medidas: 210 cm de ancho y 86 cm de alto">
+<meta property="og:image:alt" content="Un sillón en un living con sus medidas: 190 cm de ancho y 80 cm de alto">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -104,18 +104,20 @@ posthog.register({ app: 'lo-veo-en-mi-casa' });
 .visor{--alto-visor:max(340px,min(58vh,560px));position:relative;background:radial-gradient(120% 90% at 50% 10%,light-dark(#fffaf2,#2a251f),light-dark(#e9dfd0,#171410));border-bottom:1px solid var(--line)}
 @media(min-width:900px){.visor{border:1px solid var(--line);border-radius:18px;overflow:hidden;position:sticky;top:20px;align-self:start}}
 model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:transparent;background:transparent}
-/* Visor vacío: una sala real (foto hecha con Higgsfield) donde el sillón aparece a tamaño real, como en la cámara.
-   La foto ocupa el visor como object-fit:cover; las cotas y la retícula (el mismo círculo del logo) van en % de la foto. */
+/* Visor vacío: una sala real (fotos hechas con Higgsfield) donde la persona elige qué objeto ver y aparece a tamaño real,
+   como en la cámara. La sala ocupa el visor como object-fit:cover; el objeto, las cotas y la retícula (el círculo del logo)
+   van en % de la foto. Cada objeto es solo su recorte sobre la sala vacía: se baja el que se elige. */
 .vacia{display:none}
 .visor.vacio .vacia{display:block;position:absolute;left:0;right:0;top:0;height:var(--alto-visor);overflow:hidden;container-type:size;z-index:1;background:#e9dccb}
 .visor.vacio model-viewer{visibility:hidden}
-.visor.vacio .leyenda,.visor.vacio .ficha,.visor.vacio .cautela{display:none}
+.visor.vacio .leyenda,.visor.vacio .ficha,.visor.vacio .cautela,.visor.vacio .cargando{display:none}
 .escena{position:absolute;left:0;top:0;width:100%;aspect-ratio:1;opacity:0}
 @supports (width:1cqw){.escena{width:max(100cqw,100cqh);left:calc((100cqw - max(100cqw,100cqh))*.7);top:calc((100cqh - max(100cqw,100cqh))*.55)}}
 .escena.lista{opacity:1;transition:opacity .35s ease-out}
 .escena img{position:absolute;display:block;max-width:none}
 .sala{inset:0;width:100%;height:100%}
-.placa{left:23%;top:44.5%;width:61.5%;height:27%;clip-path:inset(0 0 100% 0)}
+.objeto{left:var(--ox);top:var(--oy);width:var(--ow);height:var(--oh)}
+.escena.cambiando .objeto,.escena.cambiando .trazos,.escena.cambiando .cotaPill{opacity:0}
 .trazos{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-linecap:round;filter:drop-shadow(0 0 .6px rgba(16,32,44,.9)) drop-shadow(0 1px 3px rgba(16,32,44,.35))}
 .reticula,.pulso{transform-box:fill-box;transform-origin:center;opacity:0}
 .reticula .r1{stroke:#fff;stroke-width:.3}
@@ -124,25 +126,35 @@ model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:tr
 .pulso{stroke:#fff;stroke-width:.25}
 .cotaL{stroke:#fff;stroke-width:.32}
 .ext{stroke:#fff;stroke-width:.2;stroke-dasharray:.7 .6;opacity:.85}
-.scan{position:absolute;left:21%;width:64%;top:71.5%;height:12%;opacity:0;pointer-events:none;background:linear-gradient(to bottom,#fff 0,#fff 2px,rgba(217,179,130,.45) 2px,rgba(217,179,130,0) 100%);mix-blend-mode:screen;-webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
-.cotaPill{position:absolute;transform:translate(-50%,-50%);padding:3px 9px;border-radius:999px;background:rgba(22,40,54,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 12px/1.35 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 2px 10px rgba(16,32,44,.25)}
-.cotaPill.alto{transform:translate(0,-50%)}
-.escena.lista .reticula{animation:reticula 1.3s .1s cubic-bezier(.2,.8,.2,1) both}
-.escena.lista .pulso{animation:pulso 1s .4s ease-out both}
-.escena.lista .placa{animation:materializa 1.1s .8s cubic-bezier(.45,.05,.35,1) both}
-.escena.lista .scan{animation:scan 1.1s .8s cubic-bezier(.45,.05,.35,1) both}
-.escena.lista .cotaL path{stroke-dasharray:1;animation:traza .6s 1.85s ease-out both}
-.escena.lista .ext{animation:aparece .5s 1.85s ease-out both}
-.escena.lista .cotaPill{animation:pill .35s 2.25s cubic-bezier(.2,.8,.2,1) both}
+.scan{position:absolute;left:calc(var(--ox) - 2%);width:calc(var(--ow) + 4%);top:calc(var(--oy) + var(--oh));height:12%;opacity:0;pointer-events:none;background:linear-gradient(to bottom,#fff 0,#fff 2px,rgba(217,179,130,.45) 2px,rgba(217,179,130,0) 100%);mix-blend-mode:screen;-webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.cotaPill{position:absolute;transform:translate(var(--px,-50%),-50%);padding:3px 9px;border-radius:999px;background:rgba(22,40,54,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font:600 12px/1.35 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 2px 10px rgba(16,32,44,.25)}
+.cotaPill.der{--px:0%}
+.escena.anima .reticula{animation:reticula 1.3s .1s cubic-bezier(.2,.8,.2,1) both}
+.escena.anima .pulso{animation:pulso 1s .4s ease-out both}
+.escena.anima .objeto{animation:materializa 1.1s .8s cubic-bezier(.45,.05,.35,1) both}
+.escena.anima .scan{animation:scan 1.1s .8s cubic-bezier(.45,.05,.35,1) both}
+.escena.anima .cotaL path{stroke-dasharray:1;animation:traza .6s 1.85s ease-out both}
+.escena.anima .ext{animation:aparece .5s 1.85s ease-out both}
+.escena.anima .cotaPill{animation:pill .35s 2.25s cubic-bezier(.2,.8,.2,1) both}
 @keyframes reticula{0%{opacity:0;transform:scale(.6)}28%{opacity:1;transform:none}62%{opacity:1;transform:none}100%{opacity:0;transform:none}}
 @keyframes pulso{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.45)}}
-@keyframes materializa{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 100% 0)}}
-@keyframes scan{0%{top:71.5%;opacity:0}12%{opacity:1}88%{opacity:1}100%{top:44.5%;opacity:0}}
+@keyframes materializa{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes scan{0%{top:calc(var(--oy) + var(--oh));opacity:0}12%{opacity:1}88%{opacity:1}100%{top:var(--oy);opacity:0}}
 @keyframes traza{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes aparece{from{opacity:0}}
 @keyframes pill{from{opacity:0;transform:translate(var(--px,-50%),-50%) scale(.8)}}
-.cotaPill.alto{--px:0}
-.visor.vacio .cargando{z-index:2;inset:auto;left:12px;top:calc(var(--alto-visor) - 12px);transform:translateY(-100%);display:block;width:max-content;max-width:min(36ch,calc(100% - 24px));padding:10px 14px;border-radius:14px;background:rgba(22,40,54,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font-size:14px;line-height:1.4;box-shadow:0 6px 24px rgba(16,32,44,.28)}
+/* Qué ver en la sala (arriba) y probarlo en tu casa (abajo) */
+.demoChips{position:absolute;z-index:3;top:12px;left:0;right:0;display:flex;gap:6px;padding:0 12px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.demoChips::-webkit-scrollbar{display:none}
+.demoChips button{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.7);background:rgba(255,250,242,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#211a12;font:600 14px/1 Inter,system-ui,sans-serif;box-shadow:0 2px 10px rgba(16,32,44,.12)}
+.demoChips button[aria-pressed=true]{background:#1f3b4d;border-color:#1f3b4d;color:#fff}
+.demoChips .otro{border-style:dashed;background:rgba(255,250,242,.6)}
+.demoCta{position:absolute;z-index:3;left:12px;right:12px;bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 16px;border-radius:18px;background:rgba(22,40,54,.8);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;box-shadow:0 8px 28px rgba(16,32,44,.3)}
+.demoCta p{margin:0;display:grid;line-height:1.25}
+.demoCta b{font:600 18px/1.15 "EB Garamond",Georgia,serif}
+.demoCta span{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}
+.demoBtn{flex:none;min-height:46px;padding:0 18px;border:0;border-radius:13px;background:#fffaf2;color:#1f3b4d;font-weight:700;font-size:15px}
+@media(min-width:900px){.demoCta{left:auto;max-width:420px;width:calc(100% - 24px)}}
 .ar-btn{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:14px 22px;background:var(--verde-fondo);color:#fff;font-weight:600;font-size:16px;box-shadow:0 8px 24px rgba(20,40,30,.35);white-space:nowrap}
 .leyenda{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;pointer-events:none}
 .pill{white-space:nowrap;background:light-dark(rgba(255,250,242,.92),rgba(29,26,22,.9));border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:13px;color:var(--soft)}
@@ -167,32 +179,46 @@ model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:tr
     </div>
   </model-viewer>
   <script>if (window.__precarga) document.getElementById('mv').setAttribute('poster', location.pathname.replace(/[^/]*$/, '') + 'api/miniatura/' + window.__precarga.id);</script>
-  <div class="vacia" aria-hidden="true">
-    <div class="escena" id="escena">
-      <img class="sala" src="img/escena-1/sala-1000.webp" srcset="img/escena-1/sala-700.webp 700w, img/escena-1/sala-1000.webp 1000w, img/escena-1/sala-1400.webp 1400w" sizes="(min-width:900px) 760px, 130vw" width="1400" height="1400" alt="" loading="lazy" decoding="async">
-      <img class="placa" src="img/escena-1/sala-vacia.webp" width="861" height="378" alt="" decoding="async">
+  <div class="vacia" id="vacia">
+    <div class="escena" id="escena" aria-hidden="true" style="--ox:23.5%;--oy:42%;--ow:62.5%;--oh:30.64%">
+      <img class="sala" data-srcset="img/escena-2/sala-700.webp 700w, img/escena-2/sala-1000.webp 1000w, img/escena-2/sala-1400.webp 1400w" sizes="(min-width:900px) 760px, 130vw" width="1400" height="1400" alt="" decoding="async">
+      <img class="objeto" id="escenaObj" data-src="img/escena-2/sillon.webp" width="625" height="306" alt="" decoding="async">
       <svg class="trazos" viewBox="0 0 100 100" preserveAspectRatio="none">
         <g class="reticula"><ellipse class="r1" cx="51.6" cy="65" rx="26" ry="2.6"/><ellipse class="r2" cx="51.6" cy="65" rx="16" ry="1.6"/><ellipse class="r3" cx="51.6" cy="65" rx="2.4" ry=".5"/></g>
         <ellipse class="pulso" cx="51.6" cy="65" rx="26" ry="2.6"/>
-        <path class="ext" d="M25 43.6V51M78.2 43.6V51M72 46.2H79.6M78.4 67.2H79.6"/>
-        <g class="cotaL"><path pathLength="1" d="M25 42.6H78.2"/><path pathLength="1" d="M25 41.5V43.7"/><path pathLength="1" d="M78.2 41.5V43.7"/><path pathLength="1" d="M80.5 46.2V67.2"/><path pathLength="1" d="M79.5 46.2H81.5"/><path pathLength="1" d="M79.5 67.2H81.5"/></g>
+        <path class="ext" id="trazoExt" d="M25 43.6V51M78.2 43.6V51M72 46.2H79.6M78.4 67.2H79.6"/>
+        <g class="cotaL"><path id="trazoAncho" pathLength="1" d="M25 42.6H78.2"/><path id="tickAncho" pathLength="1" d="M25 41.5V43.7M78.2 41.5V43.7"/><path id="trazoAlto" pathLength="1" d="M80.5 46.2V67.2"/><path id="tickAlto" pathLength="1" d="M79.5 46.2H81.5M79.5 67.2H81.5"/></g>
       </svg>
       <i class="scan"></i>
-      <span class="cotaPill" style="left:51.6%;top:42.6%">210 cm</span>
-      <span class="cotaPill alto" style="left:81.6%;top:56.7%">86 cm</span>
+      <span class="cotaPill" id="pillAncho" style="left:51.6%;top:42.6%">190 cm</span>
+      <span class="cotaPill der" id="pillAlto" style="left:81.6%;top:56.7%">80 cm</span>
+    </div>
+    <div class="demoChips" id="demoChips" role="group" aria-label="Qué querés ver en la sala">
+      <button type="button" data-demo="sillon" aria-pressed="true">Sillón</button>
+      <button type="button" data-demo="mesa" aria-pressed="false">Mesa</button>
+      <button type="button" data-demo="rack" aria-pressed="false">Rack de TV</button>
+      <button type="button" data-demo="estante" aria-pressed="false">Estantería</button>
+      <button type="button" class="otro" data-demo="otro">Otro objeto</button>
+    </div>
+    <div class="demoCta">
+      <p><b id="demoNombre">Sillón</b><span id="demoMedidas">190 × 85 × 80 cm</span></p>
+      <button type="button" class="demoBtn" id="demoProbar">Probarlo en mi casa</button>
     </div>
   </div>
   <script>
-  // Sin un objeto en el link, el visor arranca con la sala; la animación empieza cuando las dos fotos están listas.
-  (function () {
-    if (!/[?&](t|l|p|h|obj|tienda)=/.test(location.search)) document.getElementById('visor').classList.add('vacio');
+  // Sin un objeto en el link, el visor arranca con la sala; la animación empieza cuando la sala y el objeto están listos.
+  // Las fotos se piden solo si se van a ver, y antes que las librerías 3D: la sala aparece mientras carga el resto.
+  window.__cargarSala = function () {
     var e = document.getElementById('escena'), imgs = e.getElementsByTagName('img'), n = 0;
-    function ok() { if (++n === imgs.length) e.classList.add('lista'); }
+    if (e.dataset.cargada) return; e.dataset.cargada = '1';
+    function ok() { if (++n === imgs.length) e.classList.add('lista', 'anima'); }
     for (var i = 0; i < imgs.length; i++) {
-      if (imgs[i].complete && imgs[i].naturalWidth) ok();
-      else { imgs[i].addEventListener('load', ok); imgs[i].addEventListener('error', ok); }
+      var im = imgs[i]; im.fetchPriority = 'high';
+      im.addEventListener('load', ok); im.addEventListener('error', ok);
+      if (im.dataset.srcset) im.srcset = im.dataset.srcset; else im.src = im.dataset.src;
     }
-  })();
+  };
+  if (!/[?&](t|l|p|h|obj|tienda)=/.test(location.search)) { document.getElementById('visor').classList.add('vacio'); window.__cargarSala(); }
   </script>
   <div class="cargando" id="cargando">Armando el modelo…</div>
   <div class="leyenda"><span class="pill" id="leyendaPill"><b>Según tus medidas</b> · forma aproximada</span><span class="pill" id="refPill" hidden></span></div>
@@ -228,13 +254,16 @@ model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:tr
 .opcion[aria-pressed=true]{border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde)}
 .foto{display:flex;align-items:center;gap:12px;border:1px dashed var(--line);border-radius:12px;padding:12px;background:var(--card)}
 .foto input{font-size:14px;width:100%}
-.modos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.modos button{display:grid;gap:2px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;min-height:64px}
+.modos{display:grid;grid-template-columns:1fr 1fr;gap:8px;scroll-margin-top:16px}
+.modos button{display:grid;grid-template-columns:24px 1fr;column-gap:10px;row-gap:2px;align-content:start;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:13px 14px 14px 12px;min-height:72px;transition:background-color .15s,border-color .15s}
+.modos .ico{grid-row:span 2;width:24px;height:24px;fill:none;stroke:var(--verde);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.modos .ico .brillo{fill:var(--miel);stroke:none}
+.modos button[aria-pressed=true] .ico{stroke:#d9b382}
+.modos button:not([aria-pressed=true]):hover{border-color:light-dark(#cdbda6,#5a4f43)}
 .modos b{font-size:16px}
 .modos small{font-size:12.5px;color:var(--soft);line-height:1.35}
 .modos button[aria-pressed=true]{background:var(--verde-fondo);border-color:var(--verde-fondo);color:#fff}
 .modos button[aria-pressed=true] small{color:rgba(255,255,255,.82)}
-#modoFoto b::before{content:"✦ ";color:var(--miel)}
 .fotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .slot{position:relative;aspect-ratio:3/4;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);display:grid;place-items:center;overflow:hidden;cursor:pointer;text-align:center}
 .slot.lleno{border-style:solid}
@@ -305,8 +334,6 @@ model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:tr
 .chip.mismo{background:#d8ecdf;color:#1d5a35}
 .ahorro{font-size:12.5px;font-weight:600;color:#1d7a43;text-align:right}
 .campo.dePublicacion{box-shadow:inset 0 0 0 2px var(--miel)}
-#modoBuscar b::before{content:"✦ ";color:var(--miel)}
-#modoFoto b::before{content:""}
 #consulta{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px;font:inherit;font-size:16px;resize:vertical;min-height:64px}
 .filtros{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin:10px 0 12px}
 .filtros label{display:grid;gap:4px;font-size:13px;color:var(--soft)}
@@ -357,11 +384,11 @@ model-viewer[ar-status="session-started"] .cajonAR:not([hidden]),model-viewer[ar
     <p class="bajada" id="bajada">Elegí qué querés probar, poné las medidas en centímetros y tocá «Ver en mi casa»: la cámara te lo muestra a tamaño real. Con la cámara abierta lo arrastrás con un dedo y lo girás con dos, para probarlo en distintos lugares.</p>
   </div>
 
-  <div class="modos" role="group" aria-label="Cómo lo armamos">
-    <button id="modoBuscar" aria-pressed="true"><b>Buscar con IA</b><small>Decí qué querés y te traemos opciones al mejor precio</small></button>
-    <button id="modoFoto" aria-pressed="false"><b>Desde una foto</b><small>Fotos, link o captura de lo que viste, en 3D</small></button>
-    <button id="modoMedir" aria-pressed="false"><b>Solo medir</b><small>Poné las medidas de algo y miralo a tamaño real</small></button>
-    <button id="modoMedidas" aria-pressed="false"><b>Elegir un mueble</b><small>Mesa, rack, sillón… con tus medidas</small></button>
+  <div class="modos" id="modos" role="group" aria-label="Cómo querés elegirlo">
+    <button id="modoBuscar" aria-pressed="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20"/><path class="brillo" d="M18.5 3l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg><b>Buscar con IA</b><small>Opciones reales al mejor precio</small></button>
+    <button id="modoFoto" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5h3.2l1.8-2.5h7l1.8 2.5h3.2v10.5h-17z"/><circle cx="12" cy="13.3" r="3.4"/></svg><b>Desde una foto</b><small>Foto, link o captura, en 3D</small></button>
+    <button id="modoMedir" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16.5L16.5 3.5l4 4-13 13z"/><path d="M7.5 12.5l1.8 1.8M10.5 9.5l1.8 1.8M13.5 6.5l1.8 1.8"/></svg><b>Solo medir</b><small>Cualquier cosa, con sus medidas</small></button>
+    <button id="modoMedidas" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5V11"/><path d="M3 12.5a1.8 1.8 0 0 1 3.6 0V14h10.8v-1.5a1.8 1.8 0 0 1 3.6 0V18H3z"/><path d="M5 18v2M19 18v2"/></svg><b>Elegir un mueble</b><small>Mesa, rack, sillón… a medida</small></button>
   </div>
 
   <div class="bloque" id="bloqueResultado" hidden>
@@ -412,7 +439,7 @@ model-viewer[ar-status="session-started"] .cajonAR:not([hidden]),model-viewer[ar
     <div class="tipos" id="tipos" role="group" aria-label="Tipo de objeto"></div>
   </div>
 
-  <div class="bloque">
+  <div class="bloque" id="bloqueMedidas">
     <h2>Medidas</h2>
     <div class="medidas">
       <label><span id="nomL">Largo</span><div class="campo"><input id="l" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span>cm</span></div></label>
@@ -453,7 +480,7 @@ model-viewer[ar-status="session-started"] .cajonAR:not([hidden]),model-viewer[ar
     <p class="ayuda">La foto va al frente. Usá una de frente y recortada: las medidas son las que pongas arriba.</p>
   </div>
 
-  <div class="bloque">
+  <div class="bloque" id="bloqueCotas">
     <div class="fila">
       <button class="opcion" id="cotasBtn" aria-pressed="true">Mostrar medidas en la cámara</button>
     </div>
@@ -505,6 +532,115 @@ footer{padding:20px max(4vw,16px) 36px;color:var(--soft);font-size:13px;text-ali
   </div>
 </section>
 </main>
+
+<div class="barraAR" id="barraAR" hidden>
+  <p><b id="barraNombre"></b><span id="barraMedidas"></span></p>
+  <button type="button" id="barraBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 7l5 3v5l-5 3-5-3v-5z"/></svg>Ver en mi casa</button>
+</div>
+
+<style>
+.barraAR{position:fixed;z-index:8;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:18px;background:rgba(22,40,54,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;box-shadow:0 10px 30px rgba(16,32,44,.35);animation:sube .25s ease-out}
+@keyframes sube{from{transform:translateY(24px);opacity:0}}
+.barraAR p{margin:0;flex:1;display:grid;line-height:1.25;min-width:0}
+.barraAR b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}
+.barraAR span{font-size:12.5px;opacity:.8;font-variant-numeric:tabular-nums}
+.barraAR button{flex:none;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 16px;border:0;border-radius:13px;background:#fffaf2;color:#1f3b4d;font-weight:700;font-size:15px}
+@media(min-width:900px){.barraAR{display:none!important}}
+/* Debajo de la app: cómo funciona y por qué confiar. Solo en la versión genérica y sin instalar. */
+.vender{max-width:1240px;margin:0 auto;padding:16px max(4vw,16px) 24px;display:grid;gap:64px}
+@media(min-width:900px){.vender{padding:40px max(3vw,16px) 40px;gap:88px}}
+.vender h2{font-size:clamp(30px,4.4vw,44px);margin-bottom:10px}
+.vender .intro{color:var(--soft);margin:0 0 20px;max-width:52ch;font-size:17px}
+.pasos ol{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:26px;counter-reset:paso}
+@media(min-width:760px){.pasos ol{grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}}
+.pasos li{counter-increment:paso;display:grid;gap:6px;align-content:start;padding-top:16px;border-top:1.5px solid var(--ink)}
+.pasos li::before{content:counter(paso);font:600 52px/.9 "EB Garamond",Georgia,serif;color:var(--miel);margin-bottom:6px}
+.pasos b{font-size:19px;line-height:1.3}
+.pasos span{color:var(--soft);max-width:34ch}
+.rapidosGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(min-width:600px){.rapidosGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1000px){.rapidosGrid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.rapidosGrid button{display:grid;gap:6px;align-content:space-between;text-align:left;padding:14px 14px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);min-height:88px;transition:border-color .15s,transform .15s}
+.rapidosGrid button:hover{border-color:var(--verde)}
+.rapidosGrid button:active{transform:scale(.98)}
+.rapidosGrid b{font:600 21px/1.05 "EB Garamond",Georgia,serif}
+.rapidosGrid small{color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums;border-top:1px dashed var(--line);padding-top:6px}
+.confianza ul{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+@media(min-width:760px){.confianza ul{grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}}
+.confianza li{display:grid;grid-template-columns:30px 1fr;column-gap:12px;color:var(--soft);font-size:15px;line-height:1.45}
+.confianza svg{grid-row:span 2;margin-top:1px;color:var(--verde)}
+.confianza b{color:var(--ink);font-size:16.5px}
+.preguntas h2{margin-bottom:16px}
+@media(min-width:900px){.preguntas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:48px;align-items:start}}
+.preguntas details{border-top:1px solid var(--line)}
+.preguntas details:last-of-type{border-bottom:1px solid var(--line)}
+.preguntas summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:17px 0;font-weight:600;font-size:17px}
+.preguntas summary::-webkit-details-marker{display:none}
+.preguntas summary::after{content:"";flex:none;width:12px;height:12px;background:linear-gradient(var(--verde),var(--verde)) center/12px 2px no-repeat,linear-gradient(var(--verde),var(--verde)) center/2px 12px no-repeat;transition:transform .2s}
+.preguntas details[open] summary::after{transform:rotate(45deg)}
+.preguntas p{margin:-4px 0 18px;color:var(--soft);max-width:62ch}
+.cierre{display:grid;justify-items:center;text-align:center;gap:14px;padding:48px 22px;border-radius:24px;background:var(--verde-fondo);color:#f5efe6}
+.cierre h2{color:#fffaf2;margin:0}
+.cierre p{margin:0 0 6px;opacity:.85;max-width:40ch}
+.cierre .btn{background:#fffaf2;color:#1f3b4d;border:0;min-width:min(100%,260px);min-height:54px;font-size:17px}
+</style>
+<div class="vender" id="vender">
+  <section class="pasos" aria-labelledby="tPasos">
+    <h2 id="tPasos">Así de simple</h2>
+    <ol>
+      <li><b>Elegí qué querés ver</b><span>Buscalo con IA, subí una foto o un link, o poné sus medidas.</span></li>
+      <li><b>Confirmá las medidas</b><span>Usamos las que publica la tienda o las que pongas vos. Nunca las inventamos.</span></li>
+      <li><b>Abrí la cámara</b><span>Lo ves a tamaño real en tu casa. Lo movés con un dedo y lo girás con dos.</span></li>
+    </ol>
+  </section>
+
+  <section class="rapidos" aria-labelledby="tRapidos">
+    <h2 id="tRapidos">Probá lo que quieras</h2>
+    <p class="intro">Tocá uno y arrancá con medidas típicas. Después las cambiás por las de lo que vas a comprar.</p>
+    <div class="rapidosGrid" id="rapidos">
+      <button type="button" data-tipo-rapido="sillon"><b>Sillón</b><small>190 × 85 × 80 cm</small></button>
+      <button type="button" data-tipo-rapido="mesa"><b>Mesa de comedor</b><small>180 × 90 × 75 cm</small></button>
+      <button type="button" data-tipo-rapido="rack"><b>Rack de TV</b><small>160 × 40 × 50 cm</small></button>
+      <button type="button" data-tipo-rapido="estante"><b>Estantería</b><small>90 × 35 × 180 cm</small></button>
+      <button type="button" data-tipo-rapido="escritorio"><b>Escritorio</b><small>120 × 60 × 75 cm</small></button>
+      <button type="button" data-tipo-rapido="ratona"><b>Mesa ratona</b><small>110 × 60 × 42 cm</small></button>
+      <button type="button" data-caja="Heladera" data-l="60" data-p="65" data-h="170"><b>Heladera</b><small>60 × 65 × 170 cm</small></button>
+      <button type="button" data-caja="Cama de 2 plazas" data-l="140" data-p="190" data-h="55"><b>Cama de 2 plazas</b><small>140 × 190 × 55 cm</small></button>
+      <button type="button" data-caja="Placard" data-l="160" data-p="55" data-h="200"><b>Placard</b><small>160 × 55 × 200 cm</small></button>
+      <button type="button" data-caja="Lavarropas" data-l="60" data-p="60" data-h="85"><b>Lavarropas</b><small>60 × 60 × 85 cm</small></button>
+      <button type="button" data-caja="Tele de 55″ con patas" data-l="123" data-p="25" data-h="77"><b>Tele de 55″</b><small>123 × 25 × 77 cm</small></button>
+      <button type="button" data-caja="Mesa de luz" data-l="45" data-p="35" data-h="55"><b>Mesa de luz</b><small>45 × 35 × 55 cm</small></button>
+    </div>
+  </section>
+
+  <section class="confianza" aria-label="Por qué usarla">
+    <ul>
+      <li><svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="15" cy="15" r="8.5" fill="none" stroke="#b97a3f" stroke-width="1.3"/><circle cx="15" cy="15" r="3.6" fill="#b97a3f"/></svg><b>Sin descargar nada</b>Se abre desde el navegador y no pide cuenta.</li>
+      <li><svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="15" cy="15" r="8.5" fill="none" stroke="#b97a3f" stroke-width="1.3"/><circle cx="15" cy="15" r="3.6" fill="#b97a3f"/></svg><b>Tus medidas, al centímetro</b>El objeto respeta los centímetros que ponés.</li>
+      <li><svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="15" cy="15" r="8.5" fill="none" stroke="#b97a3f" stroke-width="1.3"/><circle cx="15" cy="15" r="3.6" fill="#b97a3f"/></svg><b>Precios de Uruguay</b>La IA busca en tiendas de acá y te dice dónde está más barato.</li>
+      <li><svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="15" cy="15" r="8.5" fill="none" stroke="#b97a3f" stroke-width="1.3"/><circle cx="15" cy="15" r="3.6" fill="#b97a3f"/></svg><b>Android y iPhone</b>Con Chrome o con Safari, sin instalar nada.</li>
+    </ul>
+  </section>
+
+  <section class="preguntas" aria-labelledby="tPreguntas">
+    <h2 id="tPreguntas">Preguntas frecuentes</h2>
+    <div>
+    <details><summary>¿Qué tan exacto es?</summary><p>El objeto respeta al centímetro las medidas que ponés. Al colocarlo con la cámara se puede correr unos centímetros, así que antes de comprar confirmá el espacio con una cinta.</p></details>
+    <details><summary>¿Tengo que descargar algo o registrarme?</summary><p>No. Se abre desde el navegador y no pide cuenta. Si la usás seguido, la podés instalar como app en tu celular.</p></details>
+    <details><summary>¿Funciona en mi celular?</summary><p>Sí, en Android con Chrome y en iPhone con Safari. Si tu celular no tiene realidad aumentada, igual lo ves en 3D con sus medidas.</p></details>
+    <details><summary>¿Puedo probar algo que vi en Instagram o Marketplace?</summary><p>Sí. En «Desde una foto» pegá el link o subí una captura de la publicación: revisamos ese producto, su precio y sus medidas, y te buscamos si está más barato.</p></details>
+    <details><summary>¿De dónde salen los precios?</summary><p>La IA busca publicaciones reales en tiendas de Uruguay y te muestra el precio que vio hoy, con los dólares pasados a pesos. Confirmalo en la tienda antes de comprar.</p></details>
+    <details><summary>¿Y si la publicación no dice las medidas?</summary><p>Te las pedimos a vos: nunca las inventamos. Medilo con una cinta o preguntale a la tienda.</p></details>
+    </div>
+  </section>
+
+  <section class="cierre" aria-labelledby="tCierre">
+    <h2 id="tCierre">Salí de la duda antes de comprar</h2>
+    <p>Elegí qué querés ver y fijate si entra, en tu casa y a tamaño real.</p>
+    <button type="button" class="btn" id="cierreBtn">Probar en mi casa</button>
+  </section>
+</div>
+
 <footer><span id="pie">Lo veo en mi casa</span>. El modelo respeta tus medidas; la forma y la terminación son de referencia.</footer>
 <div class="toast" id="toast" role="status"></div>
 
