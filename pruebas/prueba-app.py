@@ -32,15 +32,19 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errores.append(str(e)))
     pg.on('console', lambda m: eventos.append(m.text) if m.text.startswith('[evento]') else (errores.append(m.text) if m.type == 'error' and 'net::ERR' not in m.text and 'Failed to load resource' not in m.text else None))
 
-    # 1. Inicio: abre en «Desde una foto»
+    # 1. Inicio: abre en «Buscar con IA»; las fotos están a un toque
     pg.goto(BASE); pg.wait_for_timeout(1500)
+    assert pg.get_attribute('#modoBuscar', 'aria-pressed') == 'true' and pg.is_visible('#bloqueBuscar')
+    assert 'Buscá lo que querés' in pg.inner_text('#cargando'), pg.inner_text('#cargando')
+    bien('sin parámetros abre en «Buscar con IA»')
+    pg.click('#modoFoto'); pg.wait_for_timeout(300)
     assert pg.get_attribute('#modoFoto', 'aria-pressed') == 'true'
     assert pg.is_visible('#bloqueFotos') and not pg.is_visible('#bloqueTipos')
     assert 'Subí las fotos' in pg.inner_text('#cargando')
     pg.wait_for_function("document.getElementById('cupoTexto').textContent.length > 0")
     assert 'objeto gratis' in pg.inner_text('#cupoTexto'), pg.inner_text('#cupoTexto')
     pg.screenshot(path=SAL + '1-inicio.png', full_page=True)
-    bien('sin parámetros abre en «Desde una foto», con cupo: ' + pg.inner_text('#cupoTexto'))
+    bien('«Desde una foto» con cupo: ' + pg.inner_text('#cupoTexto'))
 
     # 2. Validación: crear sin fotos
     pg.click('#crearBtn'); assert 'al menos una foto' in pg.inner_text('#errorObjeto'); bien('pide fotos antes de crear')
@@ -145,7 +149,7 @@ with sync_playwright() as p:
     ctx3.route(re.compile(r'https://(us(-assets)?\.i\.posthog|cdnjs|tienda-prueba).*'), lambda r: r.abort())
     pg4 = ctx3.new_page(); pg4.on('pageerror', lambda e: errores.append('revisar: ' + str(e)))
     pg4.on('console', lambda m: eventos.append(m.text) if m.text.startswith('[evento]') else None)
-    pg4.goto(BASE); pg4.wait_for_function("document.getElementById('cupoTexto').textContent.length > 0")
+    pg4.goto(BASE + '?modo=foto'); pg4.wait_for_function("document.getElementById('cupoTexto').textContent.length > 0")
     assert pg4.is_visible('#bloqueRevisar'); bien('en «Desde una foto» aparece «¿Lo estás viendo en una página?»')
     pg4.set_input_files('#capturaInput', os.path.join(os.path.dirname(__file__), 'datos', 'captura-marketplace.jpg'))
     pg4.wait_for_function("!document.getElementById('producto').hidden", timeout=30000)
@@ -180,7 +184,6 @@ with sync_playwright() as p:
     pg5 = ctx4.new_page(); pg5.on('pageerror', lambda e: errores.append('buscar: ' + str(e)))
     pg5.on('console', lambda m: eventos.append(m.text) if m.text.startswith('[evento]') else None)
     pg5.goto(BASE); pg5.wait_for_function("document.getElementById('cupoTexto').textContent.length > 0")
-    pg5.click('#modoBuscar')
     assert pg5.is_visible('#bloqueBuscar') and not pg5.is_visible('#bloqueFotos') and not pg5.is_visible('#bloqueTipos')
     pg5.fill('#consulta', 'sillón 3 cuerpos gris'); pg5.fill('#presupuesto', '20.000')
     pg5.fill('#espL', '210'); pg5.fill('#espP', '95'); pg5.fill('#espH', '90')
@@ -220,6 +223,12 @@ with sync_playwright() as p:
     pg5.wait_for_function("document.getElementById('mv').loaded && !document.getElementById('arBtn').hasAttribute('aria-disabled')", timeout=30000)
     assert 'Lo que querés medir' in pg5.inner_text('#medidaGrande')
     bien('«Solo medir» → medidas (y foto opcional) de lo que te gustó, a tamaño real, sin buscar ni comprar')
+    # sin el asistente activado, el inicio pasa solo a «Desde una foto»
+    pg6 = ctx4.new_page(); pg6.on('pageerror', lambda e: errores.append('sin ia: ' + str(e)))
+    pg6.route('**/api/estado*', lambda r: r.fulfill(json={'motor': True, 'ia': False, 'cotizacion': 40, 'gratis_restantes': 1, 'hay_lugar_hoy': True}))
+    pg6.goto(BASE); pg6.wait_for_function("document.getElementById('modoFoto').getAttribute('aria-pressed') === 'true'", timeout=10000)
+    assert pg6.is_visible('#bloqueFotos') and not pg6.is_visible('#bloqueBuscar')
+    bien('si el asistente no está activado, abre en «Desde una foto» (nunca en algo que no funciona)')
     ctx4.close()
     nav.close()
 

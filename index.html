@@ -286,10 +286,10 @@ model-viewer[ar-status="session-started"] .cajonAR:not([hidden]),model-viewer[ar
   </div>
 
   <div class="modos" role="group" aria-label="Cómo lo armamos">
-    <button id="modoBuscar" aria-pressed="false"><b>Buscar con IA</b><small>Decí qué querés y te traemos opciones al mejor precio</small></button>
+    <button id="modoBuscar" aria-pressed="true"><b>Buscar con IA</b><small>Decí qué querés y te traemos opciones al mejor precio</small></button>
     <button id="modoFoto" aria-pressed="false"><b>Desde una foto</b><small>Fotos, link o captura de lo que viste, en 3D</small></button>
     <button id="modoMedir" aria-pressed="false"><b>Solo medir</b><small>Poné las medidas de algo y miralo a tamaño real</small></button>
-    <button id="modoMedidas" aria-pressed="true"><b>Elegir un mueble</b><small>Mesa, rack, sillón… con tus medidas</small></button>
+    <button id="modoMedidas" aria-pressed="false"><b>Elegir un mueble</b><small>Mesa, rack, sillón… con tus medidas</small></button>
   </div>
 
   <div class="bloque" id="bloqueResultado" hidden>
@@ -301,7 +301,7 @@ model-viewer[ar-status="session-started"] .cajonAR:not([hidden]),model-viewer[ar
     </div>
   </div>
 
-  <div class="bloque" id="bloqueBuscar" hidden>
+  <div class="bloque" id="bloqueBuscar">
     <h2>¿Qué estás buscando?</h2>
     <textarea id="consulta" rows="2" maxlength="200" placeholder="Ej.: sillón de 3 cuerpos gris para el living" aria-label="Qué estás buscando"></textarea>
     <div class="filtros">
@@ -335,7 +335,7 @@ model-viewer[ar-status="session-started"] .cajonAR:not([hidden]),model-viewer[ar
     <div class="campo"><input id="nombreObj" maxlength="60" placeholder="Ej.: sillón de 3 cuerpos" autocomplete="off"></div>
   </div>
 
-  <div class="bloque" id="bloqueTipos">
+  <div class="bloque" id="bloqueTipos" hidden>
     <h2>¿Qué querés probar?</h2>
     <div class="tipos" id="tipos" role="group" aria-label="Tipo de objeto"></div>
   </div>

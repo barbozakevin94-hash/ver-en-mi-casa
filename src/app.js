@@ -44,8 +44,10 @@ const soloMedir0 = q.get('modo') === 'medir';
 const tipo0 = soloMedir0 ? 'caja' : Object.hasOwn(TIPOS, q.get('t') || '') ? q.get('t') : 'mesa';
 // Modos: «buscar» (asistente de compras), «foto» (crear desde fotos/página) y «medidas» (mueble o solo medir).
 // Sin parámetros abre en «Desde una foto»; los links de muebles y de tiendas, en «Elegir un mueble».
-const modo0 = objURL || q.get('modo') === 'foto' ? 'foto' : q.get('modo') === 'buscar' ? 'buscar'
-  : soloMedir0 || q.has('t') || TIENDA !== GENERICA || q.get('modo') === 'medidas' ? 'medidas' : 'foto';
+// Sin nada en el link abre en «Buscar con IA» (si el asistente no está activado, pasa a «Desde una foto»).
+const modoPedido = objURL || q.get('modo') === 'foto' ? 'foto' : q.get('modo') === 'buscar' ? 'buscar'
+  : soloMedir0 || q.has('t') || TIENDA !== GENERICA || q.get('modo') === 'medidas' ? 'medidas' : null;
+const modo0 = modoPedido || 'buscar';
 const L0 = modo0 !== 'medidas' || tipo0 === 'caja' ? LIM_LIBRE : LIM_MUEBLE;
 const medidaURL = (k, d) => { const v = Number(q.get(k)); return q.has(k) && Number.isFinite(v) && v >= L0[k][0] && v <= L0[k][1] ? Math.round(v * 10) / 10 : d; };
 const def = modo0 === 'medidas' ? TIPOS[tipo0] : { l: null, p: null, h: null };
@@ -932,6 +934,7 @@ pintarFotos();
 pintarMisObjetos();
 const consultarServidorListo = st.modo !== 'medidas' ? consultarServidor() : Promise.resolve();
 // Un link del asistente (?modo=buscar&q=…) repite la búsqueda (sale de la caché del servidor).
+if (!modoPedido) consultarServidorListo.then(() => { if (servidor && !servidor.ia && st.modo === 'buscar' && !opciones.length) cambiarModo('foto'); });
 if (st.modo === 'buscar' && q.get('q')) { $('consulta').value = q.get('q').slice(0, 200); consultarServidorListo.then(buscarOpciones); }
 // Llegó desde «Compartir» en otra app (Android con la app instalada): se revisa sola.
 if (st.modo === 'foto' && (q.get('link') || /^[A-Za-z0-9]{12}$/.test(q.get('compartido') || ''))) {
