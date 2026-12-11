@@ -1,0 +1,5 @@
+# Caché del navegador. Las librerías llevan la versión en la ruta: nunca cambian.
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+/icono-*
+  Cache-Control: public, max-age=604800

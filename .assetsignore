@@ -12,3 +12,5 @@ package-lock.json
 .gitignore
 .dev.vars
 README.md
+src
+build.mjs

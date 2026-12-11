@@ -1,0 +1,654 @@
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { armarModelo, cotas, fmt, TIPOS, MADERAS } from '../builder.js';
+import { TIENDAS, GENERICA } from '../tiendas.js';
+import { leerGLB, escribirGLB, cajaGLB, envolverGLB, combinarGLB, aligerarGLB } from './glb.js';
+const LIM_MUEBLE = { l: [10, 400], p: [10, 400], h: [10, 300] };
+const LIM_LIBRE = { l: [1, 500], p: [1, 500], h: [1, 500] };
+const SIN_ESTRUCTURA = ['sillon', 'caja'];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const mv = $('mv');
+const ua = navigator.userAgent;
+const esIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const esAndroid = /Android/i.test(ua);
+const esMovil = esIOS || esAndroid;
+const enApp = /WhatsApp|FBAN|FBAV|Instagram|Line\/|; wv\)/i.test(ua) || (esIOS && !/Safari\//.test(ua));
+const API = new URL('api/', location.href.split('?')[0].split('#')[0].replace(/[^/]*$/, ''));
+const guardado = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const guardar = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+
+// Estado inicial desde la URL (así el agente de WhatsApp puede armar el link). Todo se valida.
+const q = new URLSearchParams(location.search);
+if (q.get('admin')) guardar('lo-veo-admin', q.get('admin').slice(0, 64));
+const admin = guardado('lo-veo-admin');
+let dispositivo = guardado('lo-veo-dispositivo');
+if (!dispositivo || !/^[A-Za-z0-9-]{16,64}$/.test(dispositivo)) {
+  dispositivo = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  guardar('lo-veo-dispositivo', dispositivo);
+}
+const TIENDA = Object.hasOwn(TIENDAS, q.get('tienda') || '') ? TIENDAS[q.get('tienda')] : GENERICA;
+if (TIENDA !== GENERICA) {
+  document.documentElement.style.setProperty('--marca', TIENDA.color);
+  document.documentElement.style.setProperty('--marca-claro', TIENDA.acento);
+  document.querySelector('meta[name=theme-color]').content = TIENDA.color;
+  document.title = `${TIENDA.nombre} · Lo veo en mi casa`;
+  $('marcaNombre').textContent = TIENDA.nombre;
+  $('marcaSub').textContent = TIENDA.sub;
+  $('pie').textContent = TIENDA.pie;
+  $('waTexto').textContent = 'Lo quiero: pedir precio por WhatsApp';
+}
+const objURL = /^[A-Za-z0-9]{12}$/.test(q.get('obj') || '') ? q.get('obj') : null;
+const tipo0 = Object.hasOwn(TIPOS, q.get('t') || '') ? q.get('t') : 'mesa';
+// Sin parámetros, la app abre en «Desde una foto». Los links de muebles y de tiendas, en «Elegir un mueble».
+const modo0 = objURL || q.get('modo') === 'foto' ? 'foto' : q.has('t') || TIENDA !== GENERICA || q.get('modo') === 'medidas' ? 'medidas' : 'foto';
+const L0 = modo0 === 'foto' || tipo0 === 'caja' ? LIM_LIBRE : LIM_MUEBLE;
+const medidaURL = (k, d) => { const v = Number(q.get(k)); return q.has(k) && Number.isFinite(v) && v >= L0[k][0] && v <= L0[k][1] ? Math.round(v * 10) / 10 : d; };
+const def = modo0 === 'foto' ? { l: null, p: null, h: null } : TIPOS[tipo0];
+const st = {
+  modo: modo0,
+  tipo: tipo0,
+  l: medidaURL('l', def.l), p: medidaURL('p', def.p), h: medidaURL('h', def.h),
+  madera: Object.hasOwn(MADERAS, q.get('m') || '') ? q.get('m') : 'miel',
+  hierro: ['hierro', 'madera'].includes(q.get('e')) ? q.get('e') === 'hierro' : TIPOS[tipo0].hierro,
+  cotas: q.get('c') !== '0',
+  ref: /^[A-Za-z0-9-]{1,24}$/.test(q.get('ref') || '') ? q.get('ref') : '',
+  obj: null, // id del objeto creado desde fotos que está en pantalla
+  ajuste: q.get('aj') === 'exacto' ? 'exacto' : 'forma',
+};
+const guardadas = { foto: null, medidas: null }; // medidas de cada modo al cambiar de pestaña
+let foto = null, colorFoto = null;
+const lim = () => (st.modo === 'foto' || st.tipo === 'caja' ? LIM_LIBRE : LIM_MUEBLE);
+const medidasCompletas = () => ['l', 'p', 'h'].every((k) => typeof st[k] === 'number');
+
+function track(evento, datos = {}) {
+  const ev = { evento, comercio: TIENDA.id, ref: st.ref || null, tipo: st.modo === 'foto' ? 'foto' : st.tipo, modo: st.modo, ...datos };
+  try { window.posthog?.capture(evento, ev); } catch (e) {}
+  console.log('[evento]', ev);
+}
+
+// Controles
+$('tipos').innerHTML = Object.entries(TIPOS).map(([k, t]) => `<button data-tipo="${k}" aria-pressed="${k === st.tipo}">${t.nombre}</button>`).join('');
+$('maderas').innerHTML = Object.entries(MADERAS).map(([k, m]) => `<button class="madera" data-madera="${k}" aria-pressed="${k === st.madera}"><i style="background:linear-gradient(135deg,${m.base},${m.veta})"></i>${m.nombre}</button>`).join('');
+const NOMBRES = { l: 'largo', p: 'profundidad', h: 'alto' };
+
+// --- Modelo creado desde fotos (Meshy) ---
+// El GLB se usa tal cual llega: se escala y se le suman las cotas editando su estructura,
+// sin decodificar ni recomprimir sus texturas en el celular.
+let modeloIA = null;   // { id, glb: {json, bin}, caja: {min, max}, nombre }
+let abriendo = null;   // id del objeto que se está abriendo (mientras, se ve su foto de vista previa)
+const precarga = window.__precarga || null; // la empezó index.html apenas abrió el link
+let ajusteInfo = null; // { deforma, real: {l,p,h} } del último armado
+let revelarProximo = false;
+
+function pintarControles() {
+  const foto_ = st.modo === 'foto';
+  $('modoFoto').setAttribute('aria-pressed', foto_);
+  $('modoMedidas').setAttribute('aria-pressed', !foto_);
+  for (const b of $('tipos').children) b.setAttribute('aria-pressed', b.dataset.tipo === st.tipo);
+  for (const b of $('maderas').children) b.setAttribute('aria-pressed', b.dataset.madera === st.madera);
+  for (const b of document.querySelectorAll('[data-est]')) b.setAttribute('aria-pressed', (b.dataset.est === 'hierro') === st.hierro);
+  $('cotasBtn').setAttribute('aria-pressed', st.cotas);
+  for (const k of ['l', 'p', 'h']) {
+    if (document.activeElement !== $(k)) $(k).value = st[k] == null ? '' : fmt(st[k]);
+  }
+  $('bloqueTipos').hidden = foto_;
+  $('bloqueEstructura').hidden = foto_ || SIN_ESTRUCTURA.includes(st.tipo);
+  $('bloqueMadera').hidden = foto_ || st.tipo === 'caja';
+  $('bloqueFoto').hidden = foto_ || st.tipo !== 'caja';
+  $('bloqueFotos').hidden = !foto_;
+  $('bloqueNombre').hidden = !foto_;
+  $('bloqueCrear').hidden = !foto_;
+  $('bloqueResultado').hidden = !(foto_ && modeloIA && st.obj === modeloIA.id);
+  $('bloqueMisObjetos').hidden = !foto_ || !objetosGuardados().length;
+  document.querySelector('.acciones').hidden = foto_ && !(modeloIA && st.obj === modeloIA.id);
+  $('crearBtn').textContent = foto_ && modeloIA && st.obj === modeloIA.id ? 'Crear otro objeto con estas fotos' : 'Crear mi objeto en 3D';
+  $('bajada').textContent = foto_
+    ? 'Sacale fotos a cualquier objeto (de una tienda, de Marketplace o de tu casa), poné sus medidas y lo creamos en 3D. Después lo ves a tamaño real en tu casa con la cámara del celular.'
+    : 'Elegí qué querés probar, poné las medidas en centímetros y tocá «Ver en mi casa»: la cámara te lo muestra a tamaño real. Con la cámara abierta lo arrastrás con un dedo y lo girás con dos, para probarlo en distintos lugares.';
+  $('ayudaMedidas').textContent = foto_
+    ? 'Medilo con una cinta: ancho (de lado a lado), profundidad (de adelante hacia atrás) y alto. Si es de una tienda, usá las medidas que publica. El objeto se ajusta a estas medidas: nunca las inventamos.'
+    : st.tipo === 'caja'
+      ? 'Para cualquier objeto: heladera, placard, cuadro, lo que quieras probar. Medilo con cinta y cargalo.'
+      : 'Si no sabés las medidas, dejá las sugeridas y movelas hasta que te quede bien en la cámara.';
+  const nomL = !foto_ && ['mesa', 'ratona', 'banco', 'escritorio'].includes(st.tipo) ? 'Largo' : 'Ancho';
+  $('nomL').textContent = nomL; NOMBRES.l = nomL.toLowerCase();
+  pintarFicha();
+  $('refPill').hidden = !st.ref; $('refPill').textContent = st.ref ? `Ref. ${st.ref}` : '';
+  const conIA = foto_ && modeloIA && st.obj === modeloIA.id;
+  $('leyendaPill').innerHTML = conIA ? '<b>Forma creada con IA</b> · medidas confirmadas por vos'
+    : foto_ ? '<b>Vista previa del tamaño</b> · todavía sin forma'
+      : '<b>Según tus medidas</b> · forma aproximada';
+}
+
+function pintarFicha() {
+  const foto_ = st.modo === 'foto';
+  const conIA = foto_ && modeloIA && st.obj === modeloIA.id;
+  const m = conIA && ajusteInfo ? ajusteInfo.real : st;
+  const titulo = foto_ ? (conIA ? modeloIA.nombre : ($('nombreObj').value.trim() || 'Tu objeto')) : TIPOS[st.tipo].nombre;
+  const cifras = medidasCompletas() ? `${fmt(m.l)} × ${fmt(m.p)} × ${fmt(m.h)} cm` : '— × — × — cm';
+  $('medidaGrande').innerHTML = `<small>${esc(titulo)}</small>${cifras}<span>${esc(NOMBRES.l)} × profundidad × alto</span>`;
+}
+
+function cambiarModo(m) {
+  if (st.modo === m) return;
+  guardadas[st.modo] = { l: st.l, p: st.p, h: st.h };
+  st.modo = m;
+  const g = guardadas[m];
+  if (g) Object.assign(st, g);
+  else if (m === 'medidas') { const t = TIPOS[st.tipo]; Object.assign(st, { l: t.l, p: t.p, h: t.h }); }
+  else Object.assign(st, { l: null, p: null, h: null });
+  for (const k of ['l', 'p', 'h']) $(k).closest('.campo').classList.remove('mal');
+  mostrarErrores();
+  track('modo', { modo: m });
+  if (m === 'foto') consultarServidor();
+  actualizar();
+}
+$('modoFoto').addEventListener('click', () => cambiarModo('foto'));
+$('modoMedidas').addEventListener('click', () => cambiarModo('medidas'));
+
+$('tipos').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tipo]'); if (!b) return;
+  const t = TIPOS[b.dataset.tipo];
+  Object.assign(st, { tipo: b.dataset.tipo, l: t.l, p: t.p, h: t.h, hierro: t.hierro });
+  actualizar();
+});
+$('maderas').addEventListener('click', (e) => { const b = e.target.closest('[data-madera]'); if (b) { st.madera = b.dataset.madera; actualizar(); } });
+document.querySelectorAll('[data-est]').forEach((b) => b.addEventListener('click', () => { st.hierro = b.dataset.est === 'hierro'; actualizar(); }));
+$('cotasBtn').addEventListener('click', () => { st.cotas = !st.cotas; actualizar(); });
+function validarCampo(k) {
+  const crudo = $(k).value.trim().replace(',', '.');
+  const v = Number(crudo), [a, b] = lim()[k];
+  const vacio = crudo === '' && st.modo === 'foto';
+  const ok = !vacio && crudo !== '' && Number.isFinite(v) && v >= a && v <= b;
+  $(k).closest('.campo').classList.toggle('mal', !ok && !vacio);
+  return ok ? Math.round(v * 10) / 10 : vacio ? undefined : null;
+}
+function mostrarErrores() {
+  const malos = ['l', 'p', 'h'].filter((k) => $(k).closest('.campo').classList.contains('mal'));
+  $('errorMedidas').hidden = !malos.length;
+  $('errorMedidas').textContent = malos.map((k) => `El ${NOMBRES[k]} tiene que estar entre ${lim()[k][0]} y ${lim()[k][1]} cm.`).join(' ');
+}
+for (const k of ['l', 'p', 'h']) {
+  $(k).addEventListener('input', () => {
+    const v = validarCampo(k); mostrarErrores(); ocultarError();
+    if (v === undefined && st[k] !== null) { st[k] = null; actualizar(); }
+    else if (typeof v === 'number' && v !== st[k]) { st[k] = v; actualizar(); }
+  });
+  $(k).addEventListener('blur', () => { $(k).value = st[k] == null ? '' : fmt(st[k]); validarCampo(k); mostrarErrores(); });
+}
+$('foto').addEventListener('change', () => {
+  const f = $('foto').files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'), s = Math.min(1, 1024 / Math.max(img.width, img.height));
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, 2).data; let r = 0, gg = 0, b = 0, n = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+    colorFoto = new THREE.Color(r / n / 255, gg / n / 255, b / n / 255).convertSRGBToLinear();
+    foto = new THREE.CanvasTexture(c); foto.colorSpace = THREE.SRGBColorSpace;
+    URL.revokeObjectURL(img.src);
+    actualizar();
+    track('foto_subida');
+  };
+  img.src = URL.createObjectURL(f);
+});
+
+// --- Fotos para crear el objeto ---
+const ETIQUETAS = ['De frente', 'Costado', 'Atrás', 'Otra'];
+const fotos = [null, null, null, null]; // { src: data:… o https://…, mini }
+function pintarFotos() {
+  $('fotos').innerHTML = fotos.map((f, i) => `<label class="slot${f ? ' lleno' : ''}">${f ? `<img src="${esc(f.mini)}" alt="">` : ''}<input type="file" accept="image/*" ${i === 0 && !f ? 'multiple' : ''} data-i="${i}" aria-label="Foto: ${ETIQUETAS[i]}"><span>${ETIQUETAS[i]}</span>${f ? `<button type="button" class="quitar" data-quitar="${i}" aria-label="Quitar foto">×</button>` : ''}</label>`).join('');
+  for (const b of $('fotosLink').querySelectorAll('[data-url]')) b.setAttribute('aria-pressed', fotos.some((f) => f?.src === b.dataset.url));
+}
+function cargarImagen(src) {
+  return new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = src; });
+}
+async function comprimir(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await cargarImagen(url);
+    const lienzo = (max, calidad) => {
+      const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', calidad);
+    };
+    return { src: lienzo(1280, 0.86), mini: lienzo(240, 0.7) };
+  } finally { URL.revokeObjectURL(url); }
+}
+$('fotos').addEventListener('change', async (e) => {
+  const inp = e.target.closest('input[type=file]'); if (!inp) return;
+  const archivos = [...inp.files].filter((f) => f.type.startsWith('image/')); if (!archivos.length) return;
+  let i = Number(inp.dataset.i);
+  for (const f of archivos) {
+    if (i > 3) break;
+    try { fotos[i] = await comprimir(f); } catch (err) { mostrarError('No pudimos abrir esa foto. Probá con otra.'); }
+    i++;
+    while (archivos.length > 1 && i <= 3 && fotos[i]) i++;
+  }
+  ocultarError(); pintarFotos();
+  track('foto_agregada', { cantidad: fotos.filter(Boolean).length });
+});
+$('fotos').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-quitar]'); if (!b) return;
+  e.preventDefault();
+  fotos[Number(b.dataset.quitar)] = null;
+  // Si se saca la de frente, la siguiente pasa adelante.
+  const quedan = fotos.filter(Boolean); fotos.fill(null); quedan.forEach((f, i) => (fotos[i] = f));
+  pintarFotos();
+});
+$('traerFotos').addEventListener('click', async () => {
+  const url = $('linkProd').value.trim(); if (!url) { $('linkProd').focus(); return; }
+  $('linkEstado').textContent = 'Buscando las fotos del producto…'; $('fotosLink').innerHTML = '';
+  let r, b;
+  try { r = await fetch(new URL('link', API), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }); b = await r.json(); }
+  catch (err) { r = { ok: false }; b = { mensaje: 'No pudimos abrir ese link. Subí fotos del producto.' }; }
+  track('link_fotos', { ok: r.ok, cantidad: b.fotos?.length || 0 });
+  if (!r.ok) { $('linkEstado').textContent = b.mensaje || 'No pudimos leer esa página. Subí fotos del producto.'; return; }
+  $('linkEstado').textContent = 'Tocá las fotos que muestran el producto entero (hasta 4). La primera que elijas va de frente.';
+  $('fotosLink').innerHTML = b.fotos.map((u) => `<button type="button" data-url="${esc(u)}" aria-pressed="false"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('');
+  if (b.titulo && !$('nombreObj').value) { $('nombreObj').value = b.titulo.slice(0, 60); pintarFicha(); }
+  pintarFotos();
+});
+$('fotosLink').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-url]'); if (!b) return;
+  const i = fotos.findIndex((f) => f?.src === b.dataset.url);
+  if (i >= 0) { fotos[i] = null; const quedan = fotos.filter(Boolean); fotos.fill(null); quedan.forEach((f, j) => (fotos[j] = f)); }
+  else { const libre = fotos.indexOf(null); if (libre < 0) { aviso('Ya hay 4 fotos: sacá una para cambiarla'); return; } fotos[libre] = { src: b.dataset.url, mini: b.dataset.url }; }
+  pintarFotos();
+});
+$('nombreObj').addEventListener('input', pintarFicha);
+
+// --- Servidor: cupo, crear y seguir el trabajo ---
+let servidor = null;
+async function consultarServidor() {
+  try { const r = await fetch(new URL('estado?d=' + dispositivo, API), { cache: 'no-store' }); servidor = r.ok ? await r.json() : false; }
+  catch (e) { servidor = false; }
+  pintarCupo();
+}
+function pintarCupo() {
+  const t = $('cupoTexto');
+  if (servidor === null) { t.textContent = ''; return; }
+  const ocupado = !!siguiendo;
+  if (ocupado) { t.textContent = ''; $('crearBtn').disabled = true; return; }
+  if (!servidor || !servidor.motor) { t.textContent = 'Crear objetos desde fotos todavía no está disponible acá. Mientras tanto podés elegir un mueble y ponerle tus medidas.'; $('crearBtn').disabled = true; return; }
+  if (!servidor.hay_lugar_hoy) { t.textContent = 'Hoy ya se crearon todos los objetos disponibles. Probá de nuevo mañana.'; $('crearBtn').disabled = true; return; }
+  if (admin) { t.textContent = 'Modo administrador: sin límite por celular.'; $('crearBtn').disabled = ocupado; return; }
+  if (servidor.gratis_restantes > 0) { t.textContent = servidor.gratis_restantes === 1 ? 'Tenés 1 objeto gratis en este celular.' : `Tenés ${servidor.gratis_restantes} objetos gratis en este celular.`; $('crearBtn').disabled = ocupado; return; }
+  t.textContent = 'Ya usaste el objeto gratis de este celular. Si son las mismas fotos, se vuelve a abrir el que ya creaste.';
+  $('crearBtn').disabled = ocupado;
+}
+function mostrarError(m) { $('errorObjeto').hidden = false; $('errorObjeto').textContent = m; }
+function ocultarError() { $('errorObjeto').hidden = true; }
+function etapa(texto, pct, trabajando, real) {
+  $('progreso').hidden = false;
+  $('progEtapa').textContent = texto;
+  $('progPct').textContent = typeof real === 'number' ? `${Math.round(real)} %` : '';
+  if (typeof pct === 'number') $('progBarra').style.width = `${Math.max(2, Math.min(100, pct))}%`;
+  $('progreso').classList.toggle('trabajando', !!trabajando);
+}
+const reloj = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+async function hashFotos(lista) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(lista.join('|')));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const objetosGuardados = () => { try { return JSON.parse(guardado('lo-veo-objetos')) || []; } catch (e) { return []; } };
+function guardarObjeto(o) {
+  const lista = [o, ...objetosGuardados().filter((x) => x.id !== o.id)].slice(0, 20);
+  guardar('lo-veo-objetos', JSON.stringify(lista)); pintarMisObjetos();
+}
+function actualizarObjetoGuardado(id, cambios) {
+  const lista = objetosGuardados(); const o = lista.find((x) => x.id === id); if (!o) return;
+  Object.assign(o, cambios); guardar('lo-veo-objetos', JSON.stringify(lista)); pintarMisObjetos();
+}
+function pintarMisObjetos() {
+  const lista = objetosGuardados();
+  const ESTADOS = { listo: 'Listo para ver', fallo: 'No salió: probá con otras fotos', en_cola: 'Creándose…', creando: 'Creándose…', guardando: 'Creándose…' };
+  $('misObjetos').innerHTML = lista.map((o) => `<button type="button" data-obj="${esc(o.id)}" aria-current="${st.obj === o.id}">${o.estado === 'listo' ? `<img src="${esc(new URL('miniatura/' + o.id, API))}" alt="" onerror="this.src='${esc(o.mini || '')}'">` : o.mini ? `<img src="${esc(o.mini)}" alt="">` : '<i></i>'}<span><b>${esc(o.nombre)}</b><small>${fmt(o.l)} × ${fmt(o.p)} × ${fmt(o.h)} cm · ${ESTADOS[o.estado] || ''}</small></span></button>`).join('');
+  $('bloqueMisObjetos').hidden = st.modo !== 'foto' || !lista.length;
+}
+$('misObjetos').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-obj]'); if (!b) return;
+  const o = objetosGuardados().find((x) => x.id === b.dataset.obj); if (!o) return;
+  abrirObjeto(o.id, { l: o.l, p: o.p, h: o.h });
+  $('mv').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+async function crearObjeto() {
+  ocultarError();
+  const lista = fotos.filter(Boolean);
+  if (!lista.length) { mostrarError('Subí al menos una foto del objeto, de frente.'); return; }
+  if (!medidasCompletas()) { mostrarError('Poné las tres medidas en centímetros: ancho, profundidad y alto.'); $(['l', 'p', 'h'].find((k) => st[k] === null)).focus(); return; }
+  $('crearBtn').disabled = true;
+  etapa('Subiendo tus fotos', 3, true);
+  $('progDetalle').textContent = 'Suele tardar de 1 a 3 minutos. Podés cerrar la app: lo seguimos creando y lo encontrás en «Mis objetos».';
+  const srcs = lista.map((f) => f.src);
+  const nombre = $('nombreObj').value.trim() || 'Mi objeto';
+  let r, b;
+  try {
+    r = await fetch(new URL('generar', API), {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ dispositivo, fotos: srcs, medidas: { l: st.l, p: st.p, h: st.h }, nombre, hash: await hashFotos(srcs), admin: admin || undefined }),
+    });
+    b = await r.json();
+  } catch (e) { r = { ok: false, status: 0 }; b = { mensaje: 'No hay conexión con el servidor. Revisá internet y probá de nuevo.' }; }
+  if (!r.ok) {
+    $('progreso').hidden = true; $('crearBtn').disabled = false;
+    mostrarError(b.mensaje || 'No se pudo crear el objeto. Probá de nuevo.');
+    track('objeto_rechazado', { codigo: b.error || null, status: r.status });
+    consultarServidor();
+    return;
+  }
+  track('objeto_pedido', { fotos: srcs.length, origen: srcs.some((s) => s.startsWith('https://')) ? 'link' : 'foto', reutilizado: !!b.reutilizado });
+  guardarObjeto({ id: b.id, nombre, l: st.l, p: st.p, h: st.h, creado: Date.now(), mini: lista[0].mini, estado: b.estado });
+  consultarServidor();
+  seguir(b.id, Date.now());
+}
+$('crearBtn').addEventListener('click', crearObjeto);
+
+let siguiendo = null;
+async function seguir(id, desde = Date.now()) {
+  siguiendo = id; guardar('lo-veo-activo', id);
+  $('crearBtn').disabled = true; ocultarError();
+  etapa('Consultando tu objeto', 4, true);
+  while (siguiendo === id) {
+    let r, t;
+    try { r = await fetch(new URL(`trabajo/${id}?d=${dispositivo}`, API), { cache: 'no-store' }); t = await r.json(); }
+    catch (e) { etapa('Sin conexión: reintentando…', null, true); await espera(5000); continue; }
+    if (r.status === 404) { $('progreso').hidden = true; mostrarError('Ese objeto ya no existe.'); actualizarObjetoGuardado(id, { estado: 'fallo' }); break; }
+    if (!r.ok) { await espera(5000); continue; }
+    if (t.creado) desde = t.creado;
+    actualizarObjetoGuardado(id, { estado: t.estado });
+    if (t.estado === 'listo') {
+      etapa('¡Listo! Abriendo tu objeto', 100, false);
+      track('objeto_listo', { segundos: Math.round((Date.now() - desde) / 1000) });
+      await cargarObjeto(id, t);
+      break;
+    }
+    if (t.estado === 'fallo') {
+      $('progreso').hidden = true;
+      mostrarError(`${t.mensaje} No se te descontó el objeto gratis.`);
+      track('objeto_fallo');
+      break;
+    }
+    if (t.estado === 'en_cola') etapa(t.cola ? `En la fila: ${t.cola} antes que vos` : 'En la fila: ya empieza', 6, true);
+    else if (t.estado === 'creando') etapa('Creando la forma y la textura', 8 + t.progreso * 0.86, true, t.progreso);
+    else if (t.estado === 'guardando') etapa('Guardando tu objeto', 96, true);
+    $('progDetalle').textContent = `Lleva ${reloj(Date.now() - desde)}. Suele tardar de 1 a 3 minutos. Podés cerrar la app: lo seguimos creando y lo encontrás en «Mis objetos».`;
+    await espera(Math.min(10, Math.max(2, t.esperar || 4)) * 1000);
+  }
+  if (siguiendo === id) { siguiendo = null; guardar('lo-veo-activo', null); }
+  pintarCupo();
+}
+
+async function bajarModelo(id) {
+  if (precarga?.id === id) { const ab = await precarga.glb; if (ab) return ab; }
+  const r = await fetch(new URL('modelo/' + id, API));
+  if (!r.ok) throw new Error('modelo ' + r.status);
+  return r.arrayBuffer();
+}
+async function cargarObjeto(id, t) {
+  try {
+    const glb = leerGLB(await bajarModelo(id));
+    modeloIA = { id, glb, caja: cajaGLB(glb.json), nombre: t.nombre || 'Mi objeto' };
+  } catch (e) {
+    abriendo = null;
+    $('progreso').hidden = true; mostrarError('No se pudo abrir el objeto. Probá de nuevo en un momento.'); actualizar(); return;
+  }
+  abriendo = null;
+  // Quien creó el objeto deja guardada una versión liviana para todos los que abran el link.
+  if (t.aligerar) setTimeout(aligerarYSubir, 2500, modeloIA);
+  st.obj = id;
+  if (!medidasCompletas()) Object.assign(st, t.medidas);
+  if (!$('nombreObj').value) $('nombreObj').value = modeloIA.nombre;
+  $('progreso').hidden = true;
+  $('parecidoGracias').hidden = true;
+  revelarProximo = true;
+  pintarMisObjetos();
+  actualizar();
+  if (mv.getBoundingClientRect().bottom < 80) mv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  track('objeto_visto', { obj: id });
+}
+
+async function aligerarYSubir(m) {
+  try {
+    const liviano = await aligerarGLB(m.glb);
+    if (!liviano) return;
+    const cuerpo = escribirGLB(liviano);
+    const r = await fetch(new URL('aligerado/' + m.id, API), {
+      method: 'POST',
+      headers: { 'content-type': 'model/gltf-binary', 'x-dispositivo': dispositivo, ...(admin ? { 'x-admin': admin } : {}) },
+      body: cuerpo,
+    });
+    track('objeto_aligerado', { ok: r.ok, antes_kb: Math.round((m.glb.bin.length) / 1024), despues_kb: Math.round(cuerpo.byteLength / 1024) });
+  } catch (e) { track('objeto_aligerado', { ok: false }); }
+}
+
+async function abrirObjeto(id, dims) {
+  if (st.modo !== 'foto') cambiarModo('foto');
+  if (dims && ['l', 'p', 'h'].every((k) => typeof dims[k] === 'number')) Object.assign(st, dims);
+  ocultarError();
+  if (modeloIA?.id === id) { st.obj = id; actualizar(); return; }
+  abriendo = id;
+  let r, t;
+  try {
+    if (precarga?.id === id && (t = await precarga.trabajo)) r = { ok: !t.error };
+    else { r = await fetch(new URL(`trabajo/${id}?d=${dispositivo}`, API), { cache: 'no-store' }); t = await r.json(); }
+  } catch (e) { abriendo = null; mostrarError('No hay conexión con el servidor para abrir este objeto.'); return; }
+  if (!r.ok) { abriendo = null; mostrarError(t.mensaje || 'Ese objeto no existe.'); actualizar(); return; }
+  if (t.estado === 'listo') await cargarObjeto(id, t);
+  else { abriendo = null; if (t.estado === 'fallo') mostrarError(t.mensaje); else seguir(id, t.creado); actualizar(); }
+}
+
+document.querySelectorAll('[data-parecido]').forEach((b) => b.addEventListener('click', () => {
+  const si = b.dataset.parecido === '1';
+  fetch(new URL('opinion/' + st.obj, API), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ parecido: si }) }).catch(() => {});
+  track('objeto_opinion', { obj: st.obj, parecido: si });
+  $('parecidoGracias').hidden = false;
+  $('parecidoGracias').textContent = si
+    ? '¡Buenísimo! Tocá «Ver en mi casa» para verlo a tamaño real con la cámara.'
+    : 'Gracias, lo vamos a revisar. Lo que más ayuda: 3 o 4 fotos reales (de frente, de costado y de atrás), con el objeto entero y el fondo despejado.';
+}));
+$('ajusteAviso').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ajuste]'); if (!b) return;
+  st.ajuste = b.dataset.ajuste; track('objeto_ajuste', { ajuste: st.ajuste }); actualizar();
+});
+function pintarAjuste() {
+  const a = $('ajusteAviso');
+  if (!(st.modo === 'foto' && modeloIA && st.obj === modeloIA.id && ajusteInfo?.deforma)) { a.hidden = true; return; }
+  const r = ajusteInfo.real;
+  a.hidden = false;
+  a.innerHTML = `<p><b>La forma creada no coincide del todo con tus medidas.</b> ${st.ajuste === 'forma'
+    ? `Para no deformarlo, quedó en <b>${fmt(r.l)} × ${fmt(r.p)} × ${fmt(r.h)} cm</b> (vos pusiste ${fmt(st.l)} × ${fmt(st.p)} × ${fmt(st.h)}). Revisá tus medidas o forzalo a las tres.`
+    : 'Está forzado a tus tres medidas, así que la forma puede verse estirada o aplastada.'}</p>
+  <div class="fila"><button class="btn" data-ajuste="forma" aria-pressed="${st.ajuste === 'forma'}">Mantener la forma</button><button class="btn" data-ajuste="exacto" aria-pressed="${st.ajuste === 'exacto'}">Forzar mis 3 medidas</button></div>`;
+}
+
+// Link y WhatsApp
+function linkActual() {
+  const u = new URL(location.href.split('?')[0].split('#')[0]);
+  let p;
+  if (st.modo === 'foto') {
+    p = st.obj && medidasCompletas() ? { v: 1, obj: st.obj, l: st.l, p: st.p, h: st.h } : { modo: 'foto' };
+    if (st.obj && st.ajuste === 'exacto') p.aj = 'exacto';
+    if (TIENDA !== GENERICA) p.tienda = TIENDA.id;
+  } else {
+    p = { v: 1, t: st.tipo, l: st.l, p: st.p, h: st.h };
+    if (TIENDA !== GENERICA) p.tienda = TIENDA.id;
+    if (st.tipo !== 'caja') p.m = st.madera;
+    if (!SIN_ESTRUCTURA.includes(st.tipo)) p.e = st.hierro ? 'hierro' : 'madera';
+  }
+  if (!st.cotas) p.c = 0;
+  if (st.ref) p.ref = st.ref;
+  u.search = new URLSearchParams(p).toString();
+  return u.toString();
+}
+function mensajeWA() {
+  if (st.modo === 'foto') {
+    const r = ajusteInfo?.real || st;
+    const medidas = `${modeloIA?.nombre || 'mi objeto'} de ${fmt(r.l)} × ${fmt(r.p)} × ${fmt(r.h)} cm (ancho × profundidad × alto)`;
+    return TIENDA === GENERICA
+      ? `Mirá cómo queda: ${medidas}. Abrí el link y miralo a tamaño real en tu casa con la cámara:\n${linkActual()}`
+      : `Hola! Lo vi en mi casa con la cámara: ${medidas}. ¿Me pasás el precio?` + (st.ref ? `\nRef: ${st.ref}` : '') + `\n${linkActual()}`;
+  }
+  const t = TIPOS[st.tipo].nombre.toLowerCase();
+  const tono = MADERAS[st.madera].nombre.toLowerCase();
+  const medidas = `${t} de ${fmt(st.l)} cm de ${NOMBRES.l} × ${fmt(st.p)} cm de profundidad × ${fmt(st.h)} cm de alto`;
+  if (TIENDA === GENERICA) {
+    return `Mirá cómo queda: ${medidas}. Abrí el link y miralo a tamaño real en tu casa con la cámara:\n${linkActual()}`;
+  }
+  let det = st.tipo === 'caja' ? '' : `, madera ${tono}`;
+  if (!SIN_ESTRUCTURA.includes(st.tipo)) det += st.hierro ? ' con estructura de hierro' : ', toda de madera';
+  return `Hola! Lo vi en mi casa con la cámara y me gusta: ${medidas}${det}. ¿Me pasás el precio?` +
+    (st.ref ? `\nRef: ${st.ref}` : '') + `\n${linkActual()}`;
+}
+// Con tienda: al WhatsApp de la tienda. Sin tienda: WhatsApp elige el contacto.
+$('waBtn').addEventListener('click', () => {
+  const destino = TIENDA.whatsapp ? `https://wa.me/${TIENDA.whatsapp}` : 'https://wa.me/';
+  $('waBtn').href = `${destino}?text=${encodeURIComponent(mensajeWA())}`;
+  track('click_whatsapp', { l: st.l, p: st.p, h: st.h, madera: st.modo === 'foto' ? null : st.madera, obj: st.obj });
+});
+$('copiarBtn').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(linkActual()); aviso('Link copiado'); track('link_copiado'); }
+  catch (e) { aviso('No se pudo copiar: mantené apretada la barra de direcciones'); }
+});
+function aviso(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(aviso.t); aviso.t = setTimeout(() => el.classList.remove('on'), 2200); }
+
+// Modelo 3D
+const exportador = new GLTFExporter();
+let urlModelo = null, pendiente = 0;
+
+// El objeto creado con IA se lleva a tus medidas. Si sus proporciones difieren más de 10 %
+// de las tuyas, por defecto se mantiene la forma (escala pareja según tu medida más grande)
+// y se avisa; la persona puede forzar las tres medidas.
+async function glbIA() {
+  const { min, max } = modeloIA.caja;
+  const t0 = { x: max[0] - min[0], y: max[1] - min[1], z: max[2] - min[2] };
+  const f = { x: st.l / 100 / t0.x, y: st.h / 100 / t0.y, z: st.p / 100 / t0.z };
+  const deforma = Math.max(f.x, f.y, f.z) / Math.min(f.x, f.y, f.z) > 1.1;
+  let s = f;
+  if (deforma && st.ajuste === 'forma') {
+    const k = st.l >= st.p && st.l >= st.h ? 'x' : st.h >= st.p ? 'y' : 'z';
+    s = { x: f[k], y: f[k], z: f[k] };
+  }
+  // centrado en el piso: el centro de la base queda en el origen
+  const traslacion = [-(min[0] + max[0]) / 2 * s.x, -min[1] * s.y, -(min[2] + max[2]) / 2 * s.z];
+  let glb = envolverGLB(modeloIA.glb, [s.x, s.y, s.z], traslacion);
+  const real = { l: t0.x * s.x * 100, p: t0.z * s.z * 100, h: t0.y * s.y * 100 };
+  ajusteInfo = { deforma, real };
+  if (st.cotas) {
+    const escena = new THREE.Scene();
+    escena.add(cotas(THREE, real.l / 100, real.p / 100, real.h / 100, real));
+    glb = combinarGLB(glb, leerGLB(await exportador.parseAsync(escena, { binary: true })));
+  }
+  return escribirGLB(glb);
+}
+
+async function generar() {
+  const n = ++pendiente;
+  let glb;
+  if (st.modo === 'foto') {
+    if (abriendo && !(modeloIA && st.obj === modeloIA.id)) {
+      // Se está bajando el objeto: queda su foto de vista previa en lugar de una caja.
+      $('cargando').hidden = false; $('cargando').textContent = 'Abriendo el objeto…';
+      return;
+    }
+    if (!medidasCompletas()) {
+      ajusteInfo = null; pintarAjuste();
+      mv.removeAttribute('src'); urlModelo = null;
+      $('cargando').hidden = false;
+      $('cargando').textContent = 'Subí las fotos y poné las medidas: acá vas a ver el tamaño real.';
+      $('arBtn').lastChild.textContent = ' Ver en mi casa';
+      return;
+    }
+    if (modeloIA && st.obj === modeloIA.id) glb = await glbIA();
+    else { ajusteInfo = null; glb = await exportador.parseAsync(armarModelo(THREE, { tipo: 'caja', l: st.l, p: st.p, h: st.h }, { cotas: st.cotas }).escena, { binary: true }); }
+    pintarFicha(); pintarAjuste();
+  } else {
+    glb = await exportador.parseAsync(armarModelo(THREE, { tipo: st.tipo, l: st.l, p: st.p, h: st.h }, { madera: st.madera, hierro: st.hierro, cotas: st.cotas, foto, colorFoto }).escena, { binary: true });
+  }
+  if (n !== pendiente) return;
+  const nueva = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+  if (revelarProximo) { revelarProximo = false; mv.classList.remove('revelar'); void mv.offsetWidth; mv.classList.add('revelar'); }
+  mv.src = nueva;
+  if (urlModelo) setTimeout((u) => URL.revokeObjectURL(u), 4000, urlModelo);
+  urlModelo = nueva;
+}
+let tGen, qr = null;
+function actualizar() {
+  $('arBtn').setAttribute('aria-disabled', 'true');
+  $('arBtn').lastChild.textContent = ' Actualizando…';
+  pintarControles();
+  history.replaceState(null, '', linkActual());
+  if (qr) qr.makeCode(linkActual()); // el QR siempre lleva las medidas que están en pantalla
+  clearTimeout(tGen); tGen = setTimeout(generar, st.modo === 'foto' && modeloIA ? 450 : 180);
+}
+
+let primera = true;
+mv.addEventListener('load', () => {
+  $('cargando').hidden = true;
+  if (pendiente && mv.src === urlModelo) { $('arBtn').removeAttribute('aria-disabled'); $('arBtn').lastChild.textContent = ' Ver en mi casa'; }
+  if (primera) { primera = false; track('vista_3d'); setTimeout(revisarAR, 900); }
+});
+mv.addEventListener('ar-status', (e) => {
+  if (e.detail.status === 'session-started') track('ar_inicio', { modo_ar: 'webxr', obj: st.obj });
+  if (e.detail.status === 'object-placed') track('ar_colocado', { modo_ar: 'webxr', obj: st.obj });
+  if (e.detail.status === 'failed') { track('ar_fallo'); aviso('Este celular no pudo abrir la cámara en 3D'); }
+});
+$('arBtn').addEventListener('click', () => { if (esIOS) track('ar_intento', { modo_ar: 'quick-look', obj: st.obj }); });
+
+function revisarAR() {
+  const av = $('avisoNav');
+  if (!esMovil) {
+    $('bloqueQR').hidden = false;
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    s.onload = () => { qr = new QRCode($('qr'), { text: linkActual(), width: 112, height: 112 }); };
+    document.head.appendChild(s);
+    return;
+  }
+  if (mv.canActivateAR) return;
+  const intent = `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+  av.hidden = false;
+  av.innerHTML = esAndroid && enApp
+    ? `<p><b>Para usar la cámara, abrilo en Chrome.</b> El navegador de esta app no deja abrirla.</p><div class="fila"><a class="btn" href="${intent}">Abrir en Chrome</a><button class="btn" id="copiar2">Copiar link</button></div>`
+    : esIOS && enApp
+      ? `<p><b>Para usar la cámara, abrilo en Safari:</b> tocá el botón de compartir o los tres puntos y elegí «Abrir en Safari».</p><div class="fila"><button class="btn" id="copiar2">Copiar link</button></div>`
+      : `<p>Este celular no tiene realidad aumentada. Podés girarlo en 3D y ver sus medidas igual.</p>`;
+  $('copiar2')?.addEventListener('click', () => $('copiarBtn').click());
+  track('ar_no_disponible', { enApp });
+}
+
+// App instalable: Android muestra el botón; iPhone, cómo agregarla a inicio.
+if (q.get('origen') === 'app') { try { window.posthog?.register({ abierta_desde: 'app' }); } catch (e) {} track('abre_app'); }
+const instalada = matchMedia('(display-mode: standalone), (display-mode: minimal-ui)').matches || navigator.standalone;
+let pedidoInstalar = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); pedidoInstalar = e;
+  if (!instalada) { $('bloqueInstalar').hidden = false; $('instalarBtn').hidden = false; }
+});
+$('instalarBtn').addEventListener('click', async () => {
+  if (!pedidoInstalar) return;
+  pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice; pedidoInstalar = null;
+  track('instalar_respuesta', { resultado: r.outcome });
+  if (r.outcome === 'accepted') $('bloqueInstalar').hidden = true;
+});
+window.addEventListener('appinstalled', () => { $('bloqueInstalar').hidden = true; track('app_instalada'); });
+if (esIOS && !enApp && !instalada) {
+  $('bloqueInstalar').hidden = false;
+  $('textoInstalar').innerHTML = '<b>Tenela como app</b>Tocá el botón de compartir y elegí «Agregar a inicio».';
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+pintarFotos();
+pintarMisObjetos();
+if (objURL) abriendo = objURL;
+actualizar();
+if (st.modo === 'foto') consultarServidor();
+// Un link con ?obj= abre ese objeto; si no, se retoma el que se estaba creando.
+if (objURL) abrirObjeto(objURL, medidasCompletas() ? { l: st.l, p: st.p, h: st.h } : null);
+else if (st.modo === 'foto' && guardado('lo-veo-activo')) abrirObjeto(guardado('lo-veo-activo'));

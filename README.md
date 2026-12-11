@@ -51,3 +51,16 @@ Eventos nuevos: `modo`, `foto_agregada`, `link_fotos`, `objeto_pedido`, `objeto_
 | `GET /api/modelo/:id` · `/api/miniatura/:id` | archivos guardados |
 | `POST /api/opinion/:id` | «se parece / no» |
 | `POST /api/link` | fotos de la página de un producto |
+
+## Velocidad en el celular
+
+- **Todo desde el propio dominio**: three.js y model-viewer minificados y las fuentes están en `vendor/` (con la versión en la ruta y caché de un año, ver `_headers`). No se conecta a otros servidores para abrir.
+- **Un solo archivo de app**: `src/app.js` + `builder.js` + `tiendas.js` + el exportador GLB se compilan en `app.min.js` con `npm run build`. **Después de cambiar cualquiera de esos archivos, correr `npm run build` y subir `app.min.js`.**
+- **Precarga**: `index.html` precarga las librerías en paralelo y, si el link trae `?obj=`, empieza a bajar el objeto y muestra su foto antes de que cargue la app.
+- **Objetos IA sin reprocesar**: el GLB de Meshy se escala, se apoya en el piso y se le suman las cotas editando su estructura (`src/glb.js`), sin decodificar ni recomprimir texturas en el celular.
+- **Versión liviana**: el celular que creó el objeto recomprime sus texturas a JPEG (color hasta 2048 px, el resto hasta 1024) y la sube a `/api/aligerado/:id`. El servidor verifica que la forma sea idéntica byte por byte y desde ahí la sirve a todos con caché permanente. Meshy se pide sin mapas PBR (eran 5,7 MB de 9,4 MB).
+- **Service worker**: librerías y objetos livianos desde la caché del celular; la página desde la red (si tarda más de 3 s, lo guardado).
+
+## Fotos desde un link
+
+Lee `og:image`, `itemprop=image`, JSON-LD y galerías con `data-zoom`; en tiendas Shopify (`/products/...`) trae todas las fotos del producto. Mercado Libre, Instagram y Facebook bloquean la lectura automática: la app le explica a la persona cómo guardar las fotos y subirlas.
