@@ -22,6 +22,7 @@
     "MODELO_IA": "claude-haiku-5-5",
     "REVISAR_POR_DISPOSITIVO_DIA": "20",
     "COMPARAR_POR_DISPOSITIVO_DIA": "5",
+    "BUSCAR_POR_DISPOSITIVO_DIA": "10",
     "IA_TOPE_GLOBAL_DIA": "300"
   },
   "observability": { "enabled": true }

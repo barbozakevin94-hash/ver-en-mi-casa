@@ -2,6 +2,8 @@
 // También sirve una página de producto de prueba en /producto.
 import http from 'node:http';
 const log = [];
+import fs from 'node:fs';
+const FOTO = fs.readFileSync(new URL('./datos/sillon-frente.jpg', import.meta.url));
 const resultado = (input) => ({ type: 'tool_use', id: 'toolu_1', name: 'resultado', input });
 const busqueda = (urls) => [
   { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: { query: 'sillon' } },
@@ -13,6 +15,14 @@ http.createServer((req, res) => {
   req.on('end', () => {
     const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.url === '/_log') return send(200, log);
+    if (/^\/producto-[abc]$/.test(req.url)) {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      return res.end(`<html><head><meta property="og:title" content="${req.url}"><meta property="og:image" content="http://127.0.0.1:9020/foto${req.url.slice(9)}.jpg"></head><body>ok</body></html>`);
+    }
+    if (/^\/foto-[abc]\.jpg$/.test(req.url)) {
+      res.writeHead(200, { 'content-type': 'image/jpeg' });
+      return res.end(FOTO);
+    }
     if (req.url === '/producto') {
       res.writeHead(200, { 'content-type': 'text/html' });
       return res.end(`<html><head><meta property="og:title" content="Sillón Nórdico 3 cuerpos"><meta property="og:image" content="https://tienda-prueba.com.uy/sillon.jpg">
@@ -26,6 +36,15 @@ http.createServer((req, res) => {
     const herramientas = b.tools.map((t) => t.type || t.name);
     log.push({ sistema: b.system.slice(0, 40), herramientas, conImagen, forzado: !!b.tool_choice, mensajes: b.messages.length, modelo: b.model });
     const r = (content, stop_reason = 'tool_use') => send(200, { id: 'msg', type: 'message', role: 'assistant', content, stop_reason, usage: { input_tokens: 1000, output_tokens: 100, server_tool_use: { web_search_requests: 1 } } });
+    if (b.system.includes('asistente de compras')) {
+      const base = 'http://127.0.0.1:9020';
+      return r([...busqueda([base + '/producto-a', base + '/producto-b', base + '/producto-c']), resultado({ resumen: 'Encontré 3 sillones en tu presupuesto; el más barato es el de Tienda C.', opciones: [
+        { titulo: 'Sillón 3 cuerpos gris', tienda: 'Tienda A', precio: 18990, moneda: 'UYU', url: base + '/producto-a', medidas_cm: { ancho: 200, profundidad: 90, alto: 85 }, nota: 'Envío gratis' },
+        { titulo: 'Sofá nórdico', tienda: 'Tienda B', precio: 350, moneda: 'USD', url: base + '/producto-b', medidas_cm: { ancho: 180, profundidad: 80, alto: 78 } },
+        { titulo: 'Sillón compacto', tienda: 'Tienda C', precio: 12500, moneda: 'UYU', url: base + '/producto-c' },
+        { titulo: 'Inventado', tienda: 'Nadie', precio: 1000, moneda: 'UYU', url: 'https://no-existe.com.uy/x' },
+      ] })]);
+    }
     if (b.system.includes('Buscá en internet dónde se vende')) {
       return r([...busqueda(['https://tienda-a.com.uy/sillon-x', 'https://tienda-b.com.uy/sillon-x?utm_source=google']), { type: 'text', text: 'Encontré esto.' },
         resultado({ resumen: 'Hay dos opciones.', ofertas: [

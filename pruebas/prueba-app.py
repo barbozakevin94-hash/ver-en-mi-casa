@@ -173,6 +173,54 @@ with sync_playwright() as p:
     assert pg4.evaluate("document.querySelectorAll('#fotosLink [data-url]').length") == 2
     bien('link que llega desde «Compartir» → se revisa solo y trae las fotos de la página')
     ctx3.close()
+
+    # 11. Asistente de compras: buscar, probar opciones a tamaño real, crear en 3D, cajón para la cámara
+    ctx4 = nav.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    ctx4.route(re.compile(r'https://(us(-assets)?\.i\.posthog|cdnjs).*'), lambda r: r.abort())
+    pg5 = ctx4.new_page(); pg5.on('pageerror', lambda e: errores.append('buscar: ' + str(e)))
+    pg5.on('console', lambda m: eventos.append(m.text) if m.text.startswith('[evento]') else None)
+    pg5.goto(BASE); pg5.wait_for_function("document.getElementById('cupoTexto').textContent.length > 0")
+    pg5.click('#modoBuscar')
+    assert pg5.is_visible('#bloqueBuscar') and not pg5.is_visible('#bloqueFotos') and not pg5.is_visible('#bloqueTipos')
+    pg5.fill('#consulta', 'sillón 3 cuerpos gris'); pg5.fill('#presupuesto', '20.000')
+    pg5.fill('#espL', '210'); pg5.fill('#espP', '95'); pg5.fill('#espH', '90')
+    pg5.click('#buscarBtn')
+    pg5.wait_for_function("document.querySelectorAll('#opcionesLista .ofertaIA').length === 3", timeout=30000)
+    lista = pg5.inner_text('#opcionesLista')
+    assert 'Inventado' not in lista and 'Entra en tu espacio' in lista and 'Sin medidas publicadas' in lista, lista
+    assert pg5.is_visible('#resumenIA') and 'Tienda C' in pg5.inner_text('#resumenIA')
+    bien('«Buscar con IA» → opciones reales con foto, precio, medidas y si entran en tu espacio')
+    # se prueba sola la primera con medidas (Tienda B, 180 × 80 × 78) como caja con su foto
+    pg5.wait_for_function("document.getElementById('mv').loaded && !document.getElementById('arBtn').hasAttribute('aria-disabled')", timeout=30000)
+    pg5.click('#cotasBtn'); pg5.wait_for_timeout(1200); pg5.wait_for_function("document.getElementById('mv').loaded")
+    d = pg5.evaluate("(() => { const v = document.getElementById('mv').getDimensions(); return [v.x, v.y, v.z].map(n => Math.round(n * 1000) / 10); })()")
+    assert d == [180.0, 78.0, 80.0], d
+    assert 'Tamaño real' in pg5.inner_text('#leyendaPill') and 'Sofá nórdico' in pg5.inner_text('#medidaGrande')
+    pg5.screenshot(path=SAL + '9-asistente.png', full_page=True)
+    bien(f'«Probar en mi casa» → caja a tamaño real ({d[0]} × {d[2]} × {d[1]} cm) con la foto de la publicación')
+    assert pg5.is_visible('#opcionesTira') and pg5.evaluate("document.querySelectorAll('#opcionesTira [data-op]').length") == 3
+    assert pg5.get_attribute('#cajonAR', 'hidden') is None and not pg5.is_visible('#cajonAR')
+    assert pg5.evaluate("document.querySelector('#cajonLista a[data-comprar]').textContent").startswith('Comprar en Tienda B')
+    bien('barra de opciones bajo el visor; el cajón con «Comprar» queda listo para la cámara (solo se ve dentro de ella)')
+    pg5.click('#opcionesTira [data-op="0"]')
+    pg5.wait_for_function("document.getElementById('cargando').textContent.includes('Poné las medidas')", timeout=10000)
+    assert pg5.input_value('#l') == ''
+    pg5.fill('#l', '150'); pg5.fill('#p', '80'); pg5.fill('#h', '75')
+    pg5.wait_for_function("document.getElementById('mv').loaded && !document.getElementById('arBtn').hasAttribute('aria-disabled')", timeout=30000)
+    bien('opción sin medidas publicadas → pide las medidas en lugar de inventarlas, y después la muestra')
+    pg5.click('#opcionesLista [data-crear="2"]')
+    pg5.wait_for_function("document.getElementById('modoFoto').getAttribute('aria-pressed') === 'true'")
+    assert pg5.evaluate("document.querySelectorAll('#fotos .slot.lleno').length") == 1 and pg5.input_value('#nombreObj') == 'Sillón 3 cuerpos gris'
+    assert [pg5.input_value(f'#{k}') for k in 'lph'] == ['200', '90', '85']
+    bien('«Crear en 3D» → pasa a «Desde una foto» con la foto, el nombre y las medidas de esa opción')
+    # Solo medir
+    pg5.click('#modoMedir')
+    assert not pg5.is_visible('#bloqueTipos') and pg5.is_visible('#bloqueFoto') and 'modo=medir' in pg5.evaluate('location.href')
+    pg5.fill('#l', '60'); pg5.fill('#p', '40'); pg5.fill('#h', '170')
+    pg5.wait_for_function("document.getElementById('mv').loaded && !document.getElementById('arBtn').hasAttribute('aria-disabled')", timeout=30000)
+    assert 'Lo que querés medir' in pg5.inner_text('#medidaGrande')
+    bien('«Solo medir» → medidas (y foto opcional) de lo que te gustó, a tamaño real, sin buscar ni comprar')
+    ctx4.close()
     nav.close()
 
 print('\nrecursos de otros servidores:', sorted(set(u.split('/')[2] for u in externos)) or 'ninguno')

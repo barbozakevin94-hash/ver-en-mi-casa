@@ -180,4 +180,23 @@ r = await fetch(B + 'nada'); assert.equal(r.status, 404); bien('ruta inexistente
   const img = await fetch(B + 'compartido/' + id); assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/jpeg');
   bien('«Compartir → Lo veo en mi casa» trae el link y la captura a la app');
 }
+// 13. Asistente de compras: opciones reales, en pesos, con presupuesto, espacio y foto de cada una
+{
+  const d = disp();
+  const pedido = { dispositivo: d, consulta: 'sillón 3 cuerpos gris', presupuesto: 20000, espacio: { l: 210, p: 95, h: 90 } };
+  let r = await post('buscar', pedido); let b = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(b));
+  assert.deepEqual(b.opciones.map((o) => o.tienda), ['Tienda C', 'Tienda B', 'Tienda A'], 'de menor a mayor precio y sin la inventada');
+  const [c, bb, a] = b.opciones;
+  assert.equal(bb.precio_uyu, Math.round(350 * b.cotizacion)); assert.ok(b.opciones.every((o) => o.en_presupuesto === true));
+  assert.equal(a.entra, true); assert.equal(c.entra, null); assert.deepEqual(a.medidas, { l: 200, p: 90, h: 85 }); assert.equal(c.medidas, null);
+  bien('busca opciones reales, descarta la inventada, ordena por precio en pesos y marca si entran en el espacio');
+  assert.ok(b.opciones.every((o) => o.foto && o.foto.startsWith('/api/imagen?u=')), JSON.stringify(b.opciones.map((o) => o.foto)));
+  const img = await fetch('http://127.0.0.1:8787' + a.foto); assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  bien('cada opción trae su foto, servida desde la app para poder usarla en 3D');
+  const trucha = await fetch(B + 'imagen?u=' + encodeURIComponent('https://cualquiera.com/x.jpg') + '&f=000000'); assert.equal(trucha.status, 403);
+  bien('el proxy de fotos no sirve fotos que no firmó el servidor');
+  r = await post('buscar', pedido); b = await r.json(); assert.equal(b.guardado, true); bien('la misma búsqueda sale de la caché');
+  r = await post('buscar', { dispositivo: d, consulta: 'x' }); assert.equal(r.status, 400); bien('búsqueda vacía → pide qué busca');
+}
 console.log(`\n${ok} pruebas OK`);

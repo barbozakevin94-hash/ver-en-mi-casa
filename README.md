@@ -77,4 +77,15 @@ En «Desde una foto», la persona pega el link de la publicación o sube una **c
 
 **Android con la app instalada:** desde Mercado Libre, Marketplace o la galería, «Compartir → Lo veo en mi casa» manda el link o la captura y se revisa sola (`share_target` en el manifest → `POST /compartir`).
 
-Costos y límites (en `wrangler.jsonc`): búsqueda web USD 10 cada 1.000 búsquedas + texto procesado. `REVISAR_POR_DISPOSITIVO_DIA` (20), `COMPARAR_POR_DISPOSITIVO_DIA` (5), `IA_TOPE_GLOBAL_DIA` (300). Las respuestas se guardan 6 h por link o producto: la misma consulta no se vuelve a pagar. Secreto necesario: `ANTHROPIC_API_KEY` (sin él, los links legibles siguen funcionando sin IA).
+Costos y límites (en `wrangler.jsonc`): búsqueda web USD 10 cada 1.000 búsquedas + texto procesado. `REVISAR_POR_DISPOSITIVO_DIA` (20), `COMPARAR_POR_DISPOSITIVO_DIA` (5), `BUSCAR_POR_DISPOSITIVO_DIA` (10), `IA_TOPE_GLOBAL_DIA` (300). Las respuestas se guardan 6 h por link o producto: la misma consulta no se vuelve a pagar. Secreto necesario: `ANTHROPIC_API_KEY` (sin él, los links legibles siguen funcionando sin IA).
+
+## Buscar con IA (asistente de compras)
+
+Primer modo de la app. La persona dice qué quiere («sillón 3 cuerpos gris»), opcionalmente cuánto quiere gastar y el espacio que tiene. `/api/buscar` busca en tiendas de Uruguay y devuelve hasta 6 opciones reales (link verificado contra la búsqueda, nunca inventado) con foto, precio en pesos, medidas solo si están publicadas, si entran en el espacio y si están en el presupuesto.
+
+- **Probar en mi casa**: al instante y sin costo, una caja a tamaño real con la foto de la publicación al frente (la foto pasa por `/api/imagen`, firmado, para poder usarla como textura). Si la publicación no dice las medidas, las pide.
+- **Barra de opciones** bajo el visor y **cajón lateral dentro de la cámara** (Android/Chrome, WebXR): tocar otra opción la cambia en el mismo lugar, sin salir de la cámara, con el botón «Comprar en …». En iPhone, Quick Look no permite interfaz web dentro de la cámara: ahí se cambia de opción antes de abrirla.
+- **Crear en 3D**: pasa la opción a «Desde una foto» con su foto, nombre y medidas para crear el modelo real con Meshy.
+- **Solo medir**: medidas de algo que le gustó a la persona (foto opcional) para verlo a tamaño real, sin buscar ni comprar. Link: `/?v=1&t=caja&l=..&p=..&h=..&modo=medir`.
+- Link de una búsqueda: `/?modo=buscar&q=sillón 3 cuerpos gris` (repite la búsqueda; sale de la caché del servidor por 6 h).
+- Eventos: `busqueda_ia`, `opcion_probada`, `opcion_a_3d`, `comprar_click` (con la tienda y si fue desde la lista o la cámara).
