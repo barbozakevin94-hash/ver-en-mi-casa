@@ -161,11 +161,14 @@ function etiqueta(THREE, texto, ancho) {
   return g;
 }
 
-function cotas(THREE, L, P, H, med) {
+// Medida para mostrar: 12.5 → «12,5»
+export const fmt = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+
+export function cotas(THREE, L, P, H, med) {
   const g = new THREE.Group(); g.name = 'cotas';
   const verde = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x1b6b4a, roughness: 1, metalness: 0, name: 'linea' });
   const r = 0.006, sep = 0.1, tic = 0.05;
-  const tam = Math.min(0.32, Math.max(0.18, Math.max(L, H, P) * 0.15));
+  const tam = Math.min(0.32, Math.max(0.1, Math.max(L, H, P) * 0.15));
   const linea = (a, b) => {
     const d = new THREE.Vector3().subVectors(b, a);
     const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(d.x) || r, Math.abs(d.y) || r, Math.abs(d.z) || r), verde);
@@ -177,16 +180,16 @@ function cotas(THREE, L, P, H, med) {
   linea(V(-L / 2, y1, zf), V(L / 2, y1, zf));
   linea(V(-L / 2, 0, zf - tic / 2), V(-L / 2, 0.06, zf + tic / 2));
   linea(V(L / 2, 0, zf - tic / 2), V(L / 2, 0.06, zf + tic / 2));
-  const eL = etiqueta(THREE, `${med.l} cm`, tam); eL.position.set(0, tam * 0.18 + 0.03, zf + 0.002); g.add(eL);
+  const eL = etiqueta(THREE, `${fmt(med.l)} cm`, tam); eL.position.set(0, tam * 0.18 + 0.03, zf + 0.002); g.add(eL);
   // Alto: vertical en la esquina delantera derecha
   const xd = L / 2 + sep;
   linea(V(xd, 0, P / 2), V(xd, H, P / 2));
   linea(V(xd - tic / 2, H, P / 2), V(xd + tic / 2, H, P / 2));
-  const eH = etiqueta(THREE, `${med.h} cm`, tam); eH.position.set(xd + tam / 2 + 0.03, H / 2, P / 2); g.add(eH);
+  const eH = etiqueta(THREE, `${fmt(med.h)} cm`, tam); eH.position.set(xd + tam / 2 + 0.03, H / 2, P / 2); g.add(eH);
   // Profundidad: lateral derecho, a ras del piso
   linea(V(xd, y1, -P / 2), V(xd, y1, P / 2));
   linea(V(xd - tic / 2, 0, -P / 2), V(xd + tic / 2, 0.06, -P / 2));
-  const eP = etiqueta(THREE, `${med.p} cm`, tam); eP.rotation.y = Math.PI / 2; eP.position.set(xd + 0.002, tam * 0.18 + 0.03, 0); g.add(eP);
+  const eP = etiqueta(THREE, `${fmt(med.p)} cm`, tam); eP.rotation.y = Math.PI / 2; eP.position.set(xd + 0.002, tam * 0.18 + 0.03, 0); g.add(eP);
   return g;
 }
 

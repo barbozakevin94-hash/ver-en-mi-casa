@@ -89,14 +89,14 @@ model-viewer{width:100%;height:min(58vh,560px);min-height:340px;display:block;--
 </style>
 <main class="app">
 <section class="visor" aria-label="Vista del mueble">
-  <model-viewer id="mv" camera-controls touch-action="pan-y" shadow-intensity="1" shadow-softness=".8" exposure="1.05" environment-image="neutral" ar ar-modes="webxr quick-look" ar-scale="fixed" quick-look-browsers="safari chrome" ar-placement="floor" camera-orbit="-24deg 70deg 112%" interaction-prompt="none" alt="Mueble en 3D con sus medidas">
+  <model-viewer id="mv" loading="eager" camera-controls touch-action="pan-y" shadow-intensity="1" shadow-softness=".8" exposure="1.05" environment-image="neutral" ar ar-modes="webxr quick-look" ar-scale="fixed" quick-look-browsers="safari chrome" ar-placement="floor" camera-orbit="-24deg 70deg 112%" interaction-prompt="none" alt="Mueble en 3D con sus medidas">
     <button slot="ar-button" class="ar-btn" id="arBtn">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 7l5 3v5l-5 3-5-3v-5z"/></svg>
       Ver en mi casa
     </button>
   </model-viewer>
   <div class="cargando" id="cargando">Armando el modelo…</div>
-  <div class="leyenda"><span class="pill"><b>Según tus medidas</b> · forma aproximada</span><span class="pill" id="refPill" hidden></span></div>
+  <div class="leyenda"><span class="pill" id="leyendaPill"><b>Según tus medidas</b> · forma aproximada</span><span class="pill" id="refPill" hidden></span></div>
   <div class="ficha" id="medidaGrande"></div>
   <p class="cautela" id="cautela">La colocación con la cámara puede variar unos centímetros. Antes de comprar o encargar, confirmá el espacio con una cinta.</p>
 </section>
@@ -128,14 +128,97 @@ model-viewer{width:100%;height:min(58vh,560px);min-height:340px;display:block;--
 .opcion[aria-pressed=true]{border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde)}
 .foto{display:flex;align-items:center;gap:12px;border:1px dashed var(--line);border-radius:12px;padding:12px;background:var(--card)}
 .foto input{font-size:14px;width:100%}
+.modos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modos button{display:grid;gap:2px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;min-height:64px}
+.modos b{font-size:16px}
+.modos small{font-size:12.5px;color:var(--soft);line-height:1.35}
+.modos button[aria-pressed=true]{background:var(--verde-fondo);border-color:var(--verde-fondo);color:#fff}
+.modos button[aria-pressed=true] small{color:rgba(255,255,255,.82)}
+#modoFoto b::before{content:"✦ ";color:var(--miel)}
+.fotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.slot{position:relative;aspect-ratio:3/4;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);display:grid;place-items:center;overflow:hidden;cursor:pointer;text-align:center}
+.slot.lleno{border-style:solid}
+.slot input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.slot span{font-size:12px;color:var(--soft);padding:4px;line-height:1.25}
+.slot span::before{content:"+";display:block;font-size:24px;line-height:1;color:var(--verde)}
+.slot.lleno span{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:1px 6px;font-size:11px}
+.slot.lleno span::before{display:none}
+.slot .quitar{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:16px;line-height:1;z-index:2}
+.desdeLink{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px}
+.desdeLink summary{cursor:pointer;font-size:14px;font-weight:500;color:var(--verde)}
+.linkFila{display:flex;gap:8px;margin-top:10px}
+.linkFila input{flex:1;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:15px}
+.linkFila .btn{min-height:44px;font-size:14px;padding:8px 14px}
+.fotosLink{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.fotosLink button{padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;aspect-ratio:1;background:#fff}
+.fotosLink button[aria-pressed=true]{border-color:var(--verde)}
+.fotosLink img{width:100%;height:100%;object-fit:contain}
+#bloqueNombre .campo input{font-size:17px;font-weight:500}
+.btn.primario{width:100%;background:var(--verde-fondo);border-color:var(--verde-fondo);color:#fff;font-size:17px;min-height:56px}
+.btn.primario[disabled]{opacity:.55;cursor:default}
+.progreso{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px 16px;display:grid;gap:8px}
+.progTop{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.progTop span{font-variant-numeric:tabular-nums;color:var(--soft);font-size:14px}
+.barra{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--verde),var(--miel));border-radius:99px;transition:width .6s ease}
+.progreso.trabajando .barra i{background-size:200% 100%;animation:fluye 1.6s linear infinite;background-image:linear-gradient(90deg,var(--verde),var(--miel),var(--verde))}
+@keyframes fluye{to{background-position:-200% 0}}
+.progreso small{color:var(--soft);font-size:13px}
+.parecido{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px 16px}
+.parecido p{margin:0 0 10px;font-size:14px;color:var(--soft)}
+.parecido b{color:var(--ink);display:block;font-size:16px}
+.parecido .btn{min-height:44px;font-size:15px;flex:1}
+#ajusteAviso{margin-bottom:10px}
+#ajusteAviso .fila{margin-top:8px}
+#ajusteAviso .btn[aria-pressed=true]{border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde)}
+.misObjetos{display:grid;gap:8px}
+.misObjetos button{display:flex;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px;min-height:64px}
+.misObjetos button[aria-current=true]{border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde)}
+.misObjetos img,.misObjetos i{width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none;background:var(--line)}
+.misObjetos b{display:block;font-size:15px}
+.misObjetos small{color:var(--soft);font-size:13px}
+.revelar{animation:revelar .9s cubic-bezier(.2,.8,.2,1)}
+@keyframes revelar{from{opacity:0;transform:scale(.92);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
 </style>
 <section class="panel">
   <div>
     <h1>Miralo en tu casa antes de comprarlo</h1>
-    <p class="bajada">Elegí qué querés probar, poné las medidas en centímetros y tocá «Ver en mi casa»: la cámara te lo muestra a tamaño real. Con la cámara abierta lo arrastrás con un dedo y lo girás con dos, para probarlo en distintos lugares.</p>
+    <p class="bajada" id="bajada">Elegí qué querés probar, poné las medidas en centímetros y tocá «Ver en mi casa»: la cámara te lo muestra a tamaño real. Con la cámara abierta lo arrastrás con un dedo y lo girás con dos, para probarlo en distintos lugares.</p>
   </div>
 
-  <div class="bloque">
+  <div class="modos" role="group" aria-label="Cómo lo armamos">
+    <button id="modoFoto" aria-pressed="false"><b>Desde una foto</b><small>Sacale fotos a cualquier objeto y lo creamos en 3D</small></button>
+    <button id="modoMedidas" aria-pressed="true"><b>Elegir un mueble</b><small>Mesa, rack, sillón… con tus medidas</small></button>
+  </div>
+
+  <div class="bloque" id="bloqueResultado" hidden>
+    <div class="aviso" id="ajusteAviso" hidden></div>
+    <div class="parecido" id="parecido">
+      <p><b>¿Se parece a tu objeto?</b> Giralo con el dedo y comparalo con tus fotos.</p>
+      <div class="fila"><button class="btn" data-parecido="1">Sí, se parece</button><button class="btn" data-parecido="0">No, hay que corregirlo</button></div>
+      <p class="ayuda" id="parecidoGracias" hidden></p>
+    </div>
+  </div>
+
+  <div class="bloque" id="bloqueFotos" hidden>
+    <h2>Fotos de tu objeto</h2>
+    <div class="fotos" id="fotos"></div>
+    <p class="ayuda">Fotos reales del mismo objeto, entero y sin cortar, con el fondo despejado. La primera, de frente. Con 2 a 4 fotos (costado, atrás) la forma sale más fiel.</p>
+    <details class="desdeLink" id="desdeLink">
+      <summary>¿Lo viste en una tienda online? Traé las fotos desde el link</summary>
+      <div class="linkFila"><input id="linkProd" type="url" inputmode="url" placeholder="Pegá el link del producto" aria-label="Link del producto"><button class="btn" id="traerFotos">Traer fotos</button></div>
+      <p class="ayuda" id="linkEstado" role="status"></p>
+      <div class="fotosLink" id="fotosLink"></div>
+    </details>
+  </div>
+
+  <div class="bloque" id="bloqueNombre" hidden>
+    <h2>¿Qué es?</h2>
+    <div class="campo"><input id="nombreObj" maxlength="60" placeholder="Ej.: sillón de 3 cuerpos" autocomplete="off"></div>
+  </div>
+
+  <div class="bloque" id="bloqueTipos">
     <h2>¿Qué querés probar?</h2>
     <div class="tipos" id="tipos" role="group" aria-label="Tipo de objeto"></div>
   </div>
@@ -143,12 +226,23 @@ model-viewer{width:100%;height:min(58vh,560px);min-height:340px;display:block;--
   <div class="bloque">
     <h2>Medidas</h2>
     <div class="medidas">
-      <label><span id="nomL">Largo</span><div class="campo"><input id="l" type="number" inputmode="numeric" min="10" max="400"><span>cm</span></div></label>
-      <label>Profundidad<div class="campo"><input id="p" type="number" inputmode="numeric" min="10" max="400"><span>cm</span></div></label>
-      <label>Alto<div class="campo"><input id="h" type="number" inputmode="numeric" min="10" max="300"><span>cm</span></div></label>
+      <label><span id="nomL">Largo</span><div class="campo"><input id="l" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span>cm</span></div></label>
+      <label>Profundidad<div class="campo"><input id="p" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span>cm</span></div></label>
+      <label>Alto<div class="campo"><input id="h" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span>cm</span></div></label>
     </div>
     <p class="error" id="errorMedidas" role="alert" hidden></p>
     <p class="ayuda" id="ayudaMedidas"></p>
+  </div>
+
+  <div class="bloque" id="bloqueCrear" hidden>
+    <button class="btn primario" id="crearBtn">Crear mi objeto en 3D</button>
+    <p class="ayuda" id="cupoTexto"></p>
+    <div class="progreso" id="progreso" hidden aria-live="polite">
+      <div class="progTop"><b id="progEtapa">Preparando tus fotos</b><span id="progPct"></span></div>
+      <div class="barra"><i id="progBarra"></i></div>
+      <small id="progDetalle">Suele tardar de 1 a 3 minutos. Podés cerrar la app: lo seguimos creando y lo encontrás en «Mis objetos».</small>
+    </div>
+    <div class="aviso" id="errorObjeto" hidden role="alert"></div>
   </div>
 
   <div class="bloque" id="bloqueMadera">
@@ -215,6 +309,11 @@ footer{padding:20px max(4vw,16px) 36px;color:var(--soft);font-size:13px;text-ali
     </a>
     <button class="btn" id="copiarBtn">Copiar el link con estas medidas</button>
   </div>
+
+  <div class="bloque" id="bloqueMisObjetos" hidden>
+    <h2>Mis objetos</h2>
+    <div class="misObjetos" id="misObjetos"></div>
+  </div>
 </section>
 </main>
 <footer><span id="pie">Lo veo en mi casa</span>. El modelo respeta tus medidas; la forma y la terminación son de referencia.</footer>
@@ -227,20 +326,36 @@ footer{padding:20px max(4vw,16px) 36px;color:var(--soft);font-size:13px;text-ali
 <script type="module">
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { armarModelo, TIPOS, MADERAS } from './builder.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { armarModelo, cotas, fmt, TIPOS, MADERAS } from './builder.js';
 import { TIENDAS, GENERICA } from './tiendas.js';
-const LIM = { l: [10, 400], p: [10, 400], h: [10, 300] };
+const LIM_MUEBLE = { l: [10, 400], p: [10, 400], h: [10, 300] };
+const LIM_LIBRE = { l: [1, 500], p: [1, 500], h: [1, 500] };
 const SIN_ESTRUCTURA = ['sillon', 'caja'];
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const mv = $('mv');
 const ua = navigator.userAgent;
 const esIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const esAndroid = /Android/i.test(ua);
 const esMovil = esIOS || esAndroid;
 const enApp = /WhatsApp|FBAN|FBAV|Instagram|Line\/|; wv\)/i.test(ua) || (esIOS && !/Safari\//.test(ua));
+const API = new URL('api/', location.href.split('?')[0].split('#')[0].replace(/[^/]*$/, ''));
+const guardado = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const guardar = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
 
 // Estado inicial desde la URL (así el agente de WhatsApp puede armar el link). Todo se valida.
 const q = new URLSearchParams(location.search);
+if (q.get('admin')) guardar('lo-veo-admin', q.get('admin').slice(0, 64));
+const admin = guardado('lo-veo-admin');
+let dispositivo = guardado('lo-veo-dispositivo');
+if (!dispositivo || !/^[A-Za-z0-9-]{16,64}$/.test(dispositivo)) {
+  dispositivo = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  guardar('lo-veo-dispositivo', dispositivo);
+}
 const TIENDA = Object.hasOwn(TIENDAS, q.get('tienda') || '') ? TIENDAS[q.get('tienda')] : GENERICA;
 if (TIENDA !== GENERICA) {
   document.documentElement.style.setProperty('--marca', TIENDA.color);
@@ -252,20 +367,31 @@ if (TIENDA !== GENERICA) {
   $('pie').textContent = TIENDA.pie;
   $('waTexto').textContent = 'Lo quiero: pedir precio por WhatsApp';
 }
-const entero = (k, d) => { const v = Number(q.get(k)); return Number.isInteger(v) && v >= LIM[k][0] && v <= LIM[k][1] ? v : d; };
+const objURL = /^[A-Za-z0-9]{12}$/.test(q.get('obj') || '') ? q.get('obj') : null;
 const tipo0 = Object.hasOwn(TIPOS, q.get('t') || '') ? q.get('t') : 'mesa';
+// Sin parámetros, la app abre en «Desde una foto». Los links de muebles y de tiendas, en «Elegir un mueble».
+const modo0 = objURL || q.get('modo') === 'foto' ? 'foto' : q.has('t') || TIENDA !== GENERICA || q.get('modo') === 'medidas' ? 'medidas' : 'foto';
+const L0 = modo0 === 'foto' || tipo0 === 'caja' ? LIM_LIBRE : LIM_MUEBLE;
+const medidaURL = (k, d) => { const v = Number(q.get(k)); return q.has(k) && Number.isFinite(v) && v >= L0[k][0] && v <= L0[k][1] ? Math.round(v * 10) / 10 : d; };
+const def = modo0 === 'foto' ? { l: null, p: null, h: null } : TIPOS[tipo0];
 const st = {
+  modo: modo0,
   tipo: tipo0,
-  l: entero('l', TIPOS[tipo0].l), p: entero('p', TIPOS[tipo0].p), h: entero('h', TIPOS[tipo0].h),
+  l: medidaURL('l', def.l), p: medidaURL('p', def.p), h: medidaURL('h', def.h),
   madera: Object.hasOwn(MADERAS, q.get('m') || '') ? q.get('m') : 'miel',
   hierro: ['hierro', 'madera'].includes(q.get('e')) ? q.get('e') === 'hierro' : TIPOS[tipo0].hierro,
   cotas: q.get('c') !== '0',
   ref: /^[A-Za-z0-9-]{1,24}$/.test(q.get('ref') || '') ? q.get('ref') : '',
+  obj: null, // id del objeto creado desde fotos que está en pantalla
+  ajuste: q.get('aj') === 'exacto' ? 'exacto' : 'forma',
 };
+const guardadas = { foto: null, medidas: null }; // medidas de cada modo al cambiar de pestaña
 let foto = null, colorFoto = null;
+const lim = () => (st.modo === 'foto' || st.tipo === 'caja' ? LIM_LIBRE : LIM_MUEBLE);
+const medidasCompletas = () => ['l', 'p', 'h'].every((k) => typeof st[k] === 'number');
 
 function track(evento, datos = {}) {
-  const ev = { evento, comercio: TIENDA.id, ref: st.ref || null, tipo: st.tipo, ...datos };
+  const ev = { evento, comercio: TIENDA.id, ref: st.ref || null, tipo: st.modo === 'foto' ? 'foto' : st.tipo, modo: st.modo, ...datos };
   try { window.posthog?.capture(evento, ev); } catch (e) {}
   console.log('[evento]', ev);
 }
@@ -273,24 +399,81 @@ function track(evento, datos = {}) {
 // Controles
 $('tipos').innerHTML = Object.entries(TIPOS).map(([k, t]) => `<button data-tipo="${k}" aria-pressed="${k === st.tipo}">${t.nombre}</button>`).join('');
 $('maderas').innerHTML = Object.entries(MADERAS).map(([k, m]) => `<button class="madera" data-madera="${k}" aria-pressed="${k === st.madera}"><i style="background:linear-gradient(135deg,${m.base},${m.veta})"></i>${m.nombre}</button>`).join('');
+const NOMBRES = { l: 'largo', p: 'profundidad', h: 'alto' };
+
+// --- Modelo creado desde fotos (Meshy) ---
+const cargador = new GLTFLoader();
+cargador.setDRACOLoader(new DRACOLoader().setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/'));
+cargador.setMeshoptDecoder(MeshoptDecoder);
+let modeloIA = null;   // { id, raiz, nombre }
+let ajusteInfo = null; // { deforma, real: {l,p,h} } del último armado
+let revelarProximo = false;
 
 function pintarControles() {
+  const foto_ = st.modo === 'foto';
+  $('modoFoto').setAttribute('aria-pressed', foto_);
+  $('modoMedidas').setAttribute('aria-pressed', !foto_);
   for (const b of $('tipos').children) b.setAttribute('aria-pressed', b.dataset.tipo === st.tipo);
   for (const b of $('maderas').children) b.setAttribute('aria-pressed', b.dataset.madera === st.madera);
   for (const b of document.querySelectorAll('[data-est]')) b.setAttribute('aria-pressed', (b.dataset.est === 'hierro') === st.hierro);
   $('cotasBtn').setAttribute('aria-pressed', st.cotas);
-  for (const k of ['l', 'p', 'h']) if (document.activeElement !== $(k)) $(k).value = st[k];
-  $('bloqueEstructura').hidden = SIN_ESTRUCTURA.includes(st.tipo);
-  $('bloqueMadera').hidden = st.tipo === 'caja';
-  $('bloqueFoto').hidden = st.tipo !== 'caja';
-  $('ayudaMedidas').textContent = st.tipo === 'caja'
-    ? 'Para cualquier objeto: heladera, placard, cuadro, lo que quieras probar. Medilo con cinta y cargalo.'
-    : `Si no sabés las medidas, dejá las sugeridas y movelas hasta que te quede bien en la cámara.`;
-  const nomL = ['mesa', 'ratona', 'banco', 'escritorio'].includes(st.tipo) ? 'Largo' : 'Ancho';
+  for (const k of ['l', 'p', 'h']) {
+    if (document.activeElement !== $(k)) $(k).value = st[k] == null ? '' : fmt(st[k]);
+  }
+  $('bloqueTipos').hidden = foto_;
+  $('bloqueEstructura').hidden = foto_ || SIN_ESTRUCTURA.includes(st.tipo);
+  $('bloqueMadera').hidden = foto_ || st.tipo === 'caja';
+  $('bloqueFoto').hidden = foto_ || st.tipo !== 'caja';
+  $('bloqueFotos').hidden = !foto_;
+  $('bloqueNombre').hidden = !foto_;
+  $('bloqueCrear').hidden = !foto_;
+  $('bloqueResultado').hidden = !(foto_ && modeloIA && st.obj === modeloIA.id);
+  $('bloqueMisObjetos').hidden = !foto_ || !objetosGuardados().length;
+  document.querySelector('.acciones').hidden = foto_ && !(modeloIA && st.obj === modeloIA.id);
+  $('crearBtn').textContent = foto_ && modeloIA && st.obj === modeloIA.id ? 'Crear otro objeto con estas fotos' : 'Crear mi objeto en 3D';
+  $('bajada').textContent = foto_
+    ? 'Sacale fotos a cualquier objeto (de una tienda, de Marketplace o de tu casa), poné sus medidas y lo creamos en 3D. Después lo ves a tamaño real en tu casa con la cámara del celular.'
+    : 'Elegí qué querés probar, poné las medidas en centímetros y tocá «Ver en mi casa»: la cámara te lo muestra a tamaño real. Con la cámara abierta lo arrastrás con un dedo y lo girás con dos, para probarlo en distintos lugares.';
+  $('ayudaMedidas').textContent = foto_
+    ? 'Medilo con una cinta: ancho (de lado a lado), profundidad (de adelante hacia atrás) y alto. Si es de una tienda, usá las medidas que publica. El objeto se ajusta a estas medidas: nunca las inventamos.'
+    : st.tipo === 'caja'
+      ? 'Para cualquier objeto: heladera, placard, cuadro, lo que quieras probar. Medilo con cinta y cargalo.'
+      : 'Si no sabés las medidas, dejá las sugeridas y movelas hasta que te quede bien en la cámara.';
+  const nomL = !foto_ && ['mesa', 'ratona', 'banco', 'escritorio'].includes(st.tipo) ? 'Largo' : 'Ancho';
   $('nomL').textContent = nomL; NOMBRES.l = nomL.toLowerCase();
-  $('medidaGrande').innerHTML = `<small>${TIPOS[st.tipo].nombre}</small>${st.l} × ${st.p} × ${st.h} cm<span>${nomL.toLowerCase()} × profundidad × alto</span>`;
+  pintarFicha();
   $('refPill').hidden = !st.ref; $('refPill').textContent = st.ref ? `Ref. ${st.ref}` : '';
+  const conIA = foto_ && modeloIA && st.obj === modeloIA.id;
+  $('leyendaPill').innerHTML = conIA ? '<b>Forma creada con IA</b> · medidas confirmadas por vos'
+    : foto_ ? '<b>Vista previa del tamaño</b> · todavía sin forma'
+      : '<b>Según tus medidas</b> · forma aproximada';
 }
+
+function pintarFicha() {
+  const foto_ = st.modo === 'foto';
+  const conIA = foto_ && modeloIA && st.obj === modeloIA.id;
+  const m = conIA && ajusteInfo ? ajusteInfo.real : st;
+  const titulo = foto_ ? (conIA ? modeloIA.nombre : ($('nombreObj').value.trim() || 'Tu objeto')) : TIPOS[st.tipo].nombre;
+  const cifras = medidasCompletas() ? `${fmt(m.l)} × ${fmt(m.p)} × ${fmt(m.h)} cm` : '— × — × — cm';
+  $('medidaGrande').innerHTML = `<small>${esc(titulo)}</small>${cifras}<span>${esc(NOMBRES.l)} × profundidad × alto</span>`;
+}
+
+function cambiarModo(m) {
+  if (st.modo === m) return;
+  guardadas[st.modo] = { l: st.l, p: st.p, h: st.h };
+  st.modo = m;
+  const g = guardadas[m];
+  if (g) Object.assign(st, g);
+  else if (m === 'medidas') { const t = TIPOS[st.tipo]; Object.assign(st, { l: t.l, p: t.p, h: t.h }); }
+  else Object.assign(st, { l: null, p: null, h: null });
+  for (const k of ['l', 'p', 'h']) $(k).closest('.campo').classList.remove('mal');
+  mostrarErrores();
+  track('modo', { modo: m });
+  if (m === 'foto') consultarServidor();
+  actualizar();
+}
+$('modoFoto').addEventListener('click', () => cambiarModo('foto'));
+$('modoMedidas').addEventListener('click', () => cambiarModo('medidas'));
 
 $('tipos').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tipo]'); if (!b) return;
@@ -301,23 +484,26 @@ $('tipos').addEventListener('click', (e) => {
 $('maderas').addEventListener('click', (e) => { const b = e.target.closest('[data-madera]'); if (b) { st.madera = b.dataset.madera; actualizar(); } });
 document.querySelectorAll('[data-est]').forEach((b) => b.addEventListener('click', () => { st.hierro = b.dataset.est === 'hierro'; actualizar(); }));
 $('cotasBtn').addEventListener('click', () => { st.cotas = !st.cotas; actualizar(); });
-const NOMBRES = { l: 'largo', p: 'profundidad', h: 'alto' };
 function validarCampo(k) {
-  const v = Number($(k).value), ok = Number.isInteger(v) && v >= LIM[k][0] && v <= LIM[k][1];
-  $(k).closest('.campo').classList.toggle('mal', !ok);
-  return ok ? v : null;
+  const crudo = $(k).value.trim().replace(',', '.');
+  const v = Number(crudo), [a, b] = lim()[k];
+  const vacio = crudo === '' && st.modo === 'foto';
+  const ok = !vacio && crudo !== '' && Number.isFinite(v) && v >= a && v <= b;
+  $(k).closest('.campo').classList.toggle('mal', !ok && !vacio);
+  return ok ? Math.round(v * 10) / 10 : vacio ? undefined : null;
 }
 function mostrarErrores() {
   const malos = ['l', 'p', 'h'].filter((k) => $(k).closest('.campo').classList.contains('mal'));
   $('errorMedidas').hidden = !malos.length;
-  $('errorMedidas').textContent = malos.map((k) => `El ${NOMBRES[k]} tiene que ser un número entero entre ${LIM[k][0]} y ${LIM[k][1]} cm.`).join(' ');
+  $('errorMedidas').textContent = malos.map((k) => `El ${NOMBRES[k]} tiene que estar entre ${lim()[k][0]} y ${lim()[k][1]} cm.`).join(' ');
 }
 for (const k of ['l', 'p', 'h']) {
   $(k).addEventListener('input', () => {
-    const v = validarCampo(k); mostrarErrores();
-    if (v !== null && v !== st[k]) { st[k] = v; actualizar(); }
+    const v = validarCampo(k); mostrarErrores(); ocultarError();
+    if (v === undefined && st[k] !== null) { st[k] = null; actualizar(); }
+    else if (typeof v === 'number' && v !== st[k]) { st[k] = v; actualizar(); }
   });
-  $(k).addEventListener('blur', () => { $(k).value = st[k]; validarCampo(k); mostrarErrores(); });
+  $(k).addEventListener('blur', () => { $(k).value = st[k] == null ? '' : fmt(st[k]); validarCampo(k); mostrarErrores(); });
 }
 $('foto').addEventListener('change', () => {
   const f = $('foto').files[0]; if (!f) return;
@@ -337,22 +523,282 @@ $('foto').addEventListener('change', () => {
   img.src = URL.createObjectURL(f);
 });
 
+// --- Fotos para crear el objeto ---
+const ETIQUETAS = ['De frente', 'Costado', 'Atrás', 'Otra'];
+const fotos = [null, null, null, null]; // { src: data:… o https://…, mini }
+function pintarFotos() {
+  $('fotos').innerHTML = fotos.map((f, i) => `<label class="slot${f ? ' lleno' : ''}">${f ? `<img src="${esc(f.mini)}" alt="">` : ''}<input type="file" accept="image/*" ${i === 0 && !f ? 'multiple' : ''} data-i="${i}" aria-label="Foto: ${ETIQUETAS[i]}"><span>${ETIQUETAS[i]}</span>${f ? `<button type="button" class="quitar" data-quitar="${i}" aria-label="Quitar foto">×</button>` : ''}</label>`).join('');
+  for (const b of $('fotosLink').querySelectorAll('[data-url]')) b.setAttribute('aria-pressed', fotos.some((f) => f?.src === b.dataset.url));
+}
+function cargarImagen(src) {
+  return new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = src; });
+}
+async function comprimir(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await cargarImagen(url);
+    const lienzo = (max, calidad) => {
+      const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', calidad);
+    };
+    return { src: lienzo(1280, 0.86), mini: lienzo(240, 0.7) };
+  } finally { URL.revokeObjectURL(url); }
+}
+$('fotos').addEventListener('change', async (e) => {
+  const inp = e.target.closest('input[type=file]'); if (!inp) return;
+  const archivos = [...inp.files].filter((f) => f.type.startsWith('image/')); if (!archivos.length) return;
+  let i = Number(inp.dataset.i);
+  for (const f of archivos) {
+    if (i > 3) break;
+    try { fotos[i] = await comprimir(f); } catch (err) { mostrarError('No pudimos abrir esa foto. Probá con otra.'); }
+    i++;
+    while (archivos.length > 1 && i <= 3 && fotos[i]) i++;
+  }
+  ocultarError(); pintarFotos();
+  track('foto_agregada', { cantidad: fotos.filter(Boolean).length });
+});
+$('fotos').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-quitar]'); if (!b) return;
+  e.preventDefault();
+  fotos[Number(b.dataset.quitar)] = null;
+  // Si se saca la de frente, la siguiente pasa adelante.
+  const quedan = fotos.filter(Boolean); fotos.fill(null); quedan.forEach((f, i) => (fotos[i] = f));
+  pintarFotos();
+});
+$('traerFotos').addEventListener('click', async () => {
+  const url = $('linkProd').value.trim(); if (!url) { $('linkProd').focus(); return; }
+  $('linkEstado').textContent = 'Buscando las fotos del producto…'; $('fotosLink').innerHTML = '';
+  let r, b;
+  try { r = await fetch(new URL('link', API), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }); b = await r.json(); }
+  catch (err) { r = { ok: false }; b = { mensaje: 'No pudimos abrir ese link. Subí fotos del producto.' }; }
+  track('link_fotos', { ok: r.ok, cantidad: b.fotos?.length || 0 });
+  if (!r.ok) { $('linkEstado').textContent = b.mensaje || 'No pudimos leer esa página. Subí fotos del producto.'; return; }
+  $('linkEstado').textContent = 'Tocá las fotos que muestran el producto entero (hasta 4). La primera que elijas va de frente.';
+  $('fotosLink').innerHTML = b.fotos.map((u) => `<button type="button" data-url="${esc(u)}" aria-pressed="false"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('');
+  if (b.titulo && !$('nombreObj').value) { $('nombreObj').value = b.titulo.slice(0, 60); pintarFicha(); }
+  pintarFotos();
+});
+$('fotosLink').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-url]'); if (!b) return;
+  const i = fotos.findIndex((f) => f?.src === b.dataset.url);
+  if (i >= 0) { fotos[i] = null; const quedan = fotos.filter(Boolean); fotos.fill(null); quedan.forEach((f, j) => (fotos[j] = f)); }
+  else { const libre = fotos.indexOf(null); if (libre < 0) { aviso('Ya hay 4 fotos: sacá una para cambiarla'); return; } fotos[libre] = { src: b.dataset.url, mini: b.dataset.url }; }
+  pintarFotos();
+});
+$('nombreObj').addEventListener('input', pintarFicha);
+
+// --- Servidor: cupo, crear y seguir el trabajo ---
+let servidor = null;
+async function consultarServidor() {
+  try { const r = await fetch(new URL('estado?d=' + dispositivo, API), { cache: 'no-store' }); servidor = r.ok ? await r.json() : false; }
+  catch (e) { servidor = false; }
+  pintarCupo();
+}
+function pintarCupo() {
+  const t = $('cupoTexto');
+  if (servidor === null) { t.textContent = ''; return; }
+  const ocupado = !!siguiendo;
+  if (ocupado) { t.textContent = ''; $('crearBtn').disabled = true; return; }
+  if (!servidor || !servidor.motor) { t.textContent = 'Crear objetos desde fotos todavía no está disponible acá. Mientras tanto podés elegir un mueble y ponerle tus medidas.'; $('crearBtn').disabled = true; return; }
+  if (!servidor.hay_lugar_hoy) { t.textContent = 'Hoy ya se crearon todos los objetos disponibles. Probá de nuevo mañana.'; $('crearBtn').disabled = true; return; }
+  if (admin) { t.textContent = 'Modo administrador: sin límite por celular.'; $('crearBtn').disabled = ocupado; return; }
+  if (servidor.gratis_restantes > 0) { t.textContent = servidor.gratis_restantes === 1 ? 'Tenés 1 objeto gratis en este celular.' : `Tenés ${servidor.gratis_restantes} objetos gratis en este celular.`; $('crearBtn').disabled = ocupado; return; }
+  t.textContent = 'Ya usaste el objeto gratis de este celular. Si son las mismas fotos, se vuelve a abrir el que ya creaste.';
+  $('crearBtn').disabled = ocupado;
+}
+function mostrarError(m) { $('errorObjeto').hidden = false; $('errorObjeto').textContent = m; }
+function ocultarError() { $('errorObjeto').hidden = true; }
+function etapa(texto, pct, trabajando, real) {
+  $('progreso').hidden = false;
+  $('progEtapa').textContent = texto;
+  $('progPct').textContent = typeof real === 'number' ? `${Math.round(real)} %` : '';
+  if (typeof pct === 'number') $('progBarra').style.width = `${Math.max(2, Math.min(100, pct))}%`;
+  $('progreso').classList.toggle('trabajando', !!trabajando);
+}
+const reloj = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+async function hashFotos(lista) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(lista.join('|')));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const objetosGuardados = () => { try { return JSON.parse(guardado('lo-veo-objetos')) || []; } catch (e) { return []; } };
+function guardarObjeto(o) {
+  const lista = [o, ...objetosGuardados().filter((x) => x.id !== o.id)].slice(0, 20);
+  guardar('lo-veo-objetos', JSON.stringify(lista)); pintarMisObjetos();
+}
+function actualizarObjetoGuardado(id, cambios) {
+  const lista = objetosGuardados(); const o = lista.find((x) => x.id === id); if (!o) return;
+  Object.assign(o, cambios); guardar('lo-veo-objetos', JSON.stringify(lista)); pintarMisObjetos();
+}
+function pintarMisObjetos() {
+  const lista = objetosGuardados();
+  const ESTADOS = { listo: 'Listo para ver', fallo: 'No salió: probá con otras fotos', en_cola: 'Creándose…', creando: 'Creándose…', guardando: 'Creándose…' };
+  $('misObjetos').innerHTML = lista.map((o) => `<button type="button" data-obj="${esc(o.id)}" aria-current="${st.obj === o.id}">${o.estado === 'listo' ? `<img src="${esc(new URL('miniatura/' + o.id, API))}" alt="" onerror="this.src='${esc(o.mini || '')}'">` : o.mini ? `<img src="${esc(o.mini)}" alt="">` : '<i></i>'}<span><b>${esc(o.nombre)}</b><small>${fmt(o.l)} × ${fmt(o.p)} × ${fmt(o.h)} cm · ${ESTADOS[o.estado] || ''}</small></span></button>`).join('');
+  $('bloqueMisObjetos').hidden = st.modo !== 'foto' || !lista.length;
+}
+$('misObjetos').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-obj]'); if (!b) return;
+  const o = objetosGuardados().find((x) => x.id === b.dataset.obj); if (!o) return;
+  abrirObjeto(o.id, { l: o.l, p: o.p, h: o.h });
+  $('mv').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+async function crearObjeto() {
+  ocultarError();
+  const lista = fotos.filter(Boolean);
+  if (!lista.length) { mostrarError('Subí al menos una foto del objeto, de frente.'); return; }
+  if (!medidasCompletas()) { mostrarError('Poné las tres medidas en centímetros: ancho, profundidad y alto.'); $(['l', 'p', 'h'].find((k) => st[k] === null)).focus(); return; }
+  $('crearBtn').disabled = true;
+  etapa('Subiendo tus fotos', 3, true);
+  $('progDetalle').textContent = 'Suele tardar de 1 a 3 minutos. Podés cerrar la app: lo seguimos creando y lo encontrás en «Mis objetos».';
+  const srcs = lista.map((f) => f.src);
+  const nombre = $('nombreObj').value.trim() || 'Mi objeto';
+  let r, b;
+  try {
+    r = await fetch(new URL('generar', API), {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ dispositivo, fotos: srcs, medidas: { l: st.l, p: st.p, h: st.h }, nombre, hash: await hashFotos(srcs), admin: admin || undefined }),
+    });
+    b = await r.json();
+  } catch (e) { r = { ok: false, status: 0 }; b = { mensaje: 'No hay conexión con el servidor. Revisá internet y probá de nuevo.' }; }
+  if (!r.ok) {
+    $('progreso').hidden = true; $('crearBtn').disabled = false;
+    mostrarError(b.mensaje || 'No se pudo crear el objeto. Probá de nuevo.');
+    track('objeto_rechazado', { codigo: b.error || null, status: r.status });
+    consultarServidor();
+    return;
+  }
+  track('objeto_pedido', { fotos: srcs.length, origen: srcs.some((s) => s.startsWith('https://')) ? 'link' : 'foto', reutilizado: !!b.reutilizado });
+  guardarObjeto({ id: b.id, nombre, l: st.l, p: st.p, h: st.h, creado: Date.now(), mini: lista[0].mini, estado: b.estado });
+  consultarServidor();
+  seguir(b.id, Date.now());
+}
+$('crearBtn').addEventListener('click', crearObjeto);
+
+let siguiendo = null;
+async function seguir(id, desde = Date.now()) {
+  siguiendo = id; guardar('lo-veo-activo', id);
+  $('crearBtn').disabled = true; ocultarError();
+  etapa('Consultando tu objeto', 4, true);
+  while (siguiendo === id) {
+    let r, t;
+    try { r = await fetch(new URL('trabajo/' + id, API), { cache: 'no-store' }); t = await r.json(); }
+    catch (e) { etapa('Sin conexión: reintentando…', null, true); await espera(5000); continue; }
+    if (r.status === 404) { $('progreso').hidden = true; mostrarError('Ese objeto ya no existe.'); actualizarObjetoGuardado(id, { estado: 'fallo' }); break; }
+    if (!r.ok) { await espera(5000); continue; }
+    if (t.creado) desde = t.creado;
+    actualizarObjetoGuardado(id, { estado: t.estado });
+    if (t.estado === 'listo') {
+      etapa('¡Listo! Abriendo tu objeto', 100, false);
+      track('objeto_listo', { segundos: Math.round((Date.now() - desde) / 1000) });
+      await cargarObjeto(id, t);
+      break;
+    }
+    if (t.estado === 'fallo') {
+      $('progreso').hidden = true;
+      mostrarError(`${t.mensaje} No se te descontó el objeto gratis.`);
+      track('objeto_fallo');
+      break;
+    }
+    if (t.estado === 'en_cola') etapa(t.cola ? `En la fila: ${t.cola} antes que vos` : 'En la fila: ya empieza', 6, true);
+    else if (t.estado === 'creando') etapa('Creando la forma y la textura', 8 + t.progreso * 0.86, true, t.progreso);
+    else if (t.estado === 'guardando') etapa('Guardando tu objeto', 96, true);
+    $('progDetalle').textContent = `Lleva ${reloj(Date.now() - desde)}. Suele tardar de 1 a 3 minutos. Podés cerrar la app: lo seguimos creando y lo encontrás en «Mis objetos».`;
+    await espera(Math.min(10, Math.max(2, t.esperar || 4)) * 1000);
+  }
+  if (siguiendo === id) { siguiendo = null; guardar('lo-veo-activo', null); }
+  pintarCupo();
+}
+
+async function cargarObjeto(id, t) {
+  try {
+    const gltf = await cargador.loadAsync(new URL('modelo/' + id, API).toString());
+    modeloIA = { id, raiz: gltf.scene, nombre: t.nombre || 'Mi objeto' };
+  } catch (e) {
+    $('progreso').hidden = true; mostrarError('No se pudo abrir el objeto. Probá de nuevo en un momento.'); return;
+  }
+  st.obj = id;
+  if (!medidasCompletas()) Object.assign(st, t.medidas);
+  if (!$('nombreObj').value) $('nombreObj').value = modeloIA.nombre;
+  $('progreso').hidden = true;
+  $('parecidoGracias').hidden = true;
+  revelarProximo = true;
+  pintarMisObjetos();
+  actualizar();
+  mv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  track('objeto_visto', { obj: id });
+}
+
+async function abrirObjeto(id, dims) {
+  if (st.modo !== 'foto') cambiarModo('foto');
+  if (dims && ['l', 'p', 'h'].every((k) => typeof dims[k] === 'number')) Object.assign(st, dims);
+  ocultarError();
+  if (modeloIA?.id === id) { st.obj = id; actualizar(); return; }
+  let r, t;
+  try { r = await fetch(new URL('trabajo/' + id, API), { cache: 'no-store' }); t = await r.json(); }
+  catch (e) { mostrarError('No hay conexión con el servidor para abrir este objeto.'); return; }
+  if (!r.ok) { mostrarError(t.mensaje || 'Ese objeto no existe.'); return; }
+  if (t.estado === 'listo') { etapa('Abriendo tu objeto', 100, true); await cargarObjeto(id, t); }
+  else if (t.estado === 'fallo') mostrarError(t.mensaje);
+  else seguir(id, t.creado);
+}
+
+document.querySelectorAll('[data-parecido]').forEach((b) => b.addEventListener('click', () => {
+  const si = b.dataset.parecido === '1';
+  fetch(new URL('opinion/' + st.obj, API), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ parecido: si }) }).catch(() => {});
+  track('objeto_opinion', { obj: st.obj, parecido: si });
+  $('parecidoGracias').hidden = false;
+  $('parecidoGracias').textContent = si
+    ? '¡Buenísimo! Tocá «Ver en mi casa» para verlo a tamaño real con la cámara.'
+    : 'Gracias, lo vamos a revisar. Lo que más ayuda: 3 o 4 fotos reales (de frente, de costado y de atrás), con el objeto entero y el fondo despejado.';
+}));
+$('ajusteAviso').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ajuste]'); if (!b) return;
+  st.ajuste = b.dataset.ajuste; track('objeto_ajuste', { ajuste: st.ajuste }); actualizar();
+});
+function pintarAjuste() {
+  const a = $('ajusteAviso');
+  if (!(st.modo === 'foto' && modeloIA && st.obj === modeloIA.id && ajusteInfo?.deforma)) { a.hidden = true; return; }
+  const r = ajusteInfo.real;
+  a.hidden = false;
+  a.innerHTML = `<p><b>La forma creada no coincide del todo con tus medidas.</b> ${st.ajuste === 'forma'
+    ? `Para no deformarlo, quedó en <b>${fmt(r.l)} × ${fmt(r.p)} × ${fmt(r.h)} cm</b> (vos pusiste ${fmt(st.l)} × ${fmt(st.p)} × ${fmt(st.h)}). Revisá tus medidas o forzalo a las tres.`
+    : 'Está forzado a tus tres medidas, así que la forma puede verse estirada o aplastada.'}</p>
+  <div class="fila"><button class="btn" data-ajuste="forma" aria-pressed="${st.ajuste === 'forma'}">Mantener la forma</button><button class="btn" data-ajuste="exacto" aria-pressed="${st.ajuste === 'exacto'}">Forzar mis 3 medidas</button></div>`;
+}
+
 // Link y WhatsApp
 function linkActual() {
   const u = new URL(location.href.split('?')[0].split('#')[0]);
-  const p = { v: 1, t: st.tipo, l: st.l, p: st.p, h: st.h };
-  if (TIENDA !== GENERICA) p.tienda = TIENDA.id;
-  if (st.tipo !== 'caja') p.m = st.madera;
-  if (!SIN_ESTRUCTURA.includes(st.tipo)) p.e = st.hierro ? 'hierro' : 'madera';
+  let p;
+  if (st.modo === 'foto') {
+    p = st.obj && medidasCompletas() ? { v: 1, obj: st.obj, l: st.l, p: st.p, h: st.h } : { modo: 'foto' };
+    if (st.obj && st.ajuste === 'exacto') p.aj = 'exacto';
+    if (TIENDA !== GENERICA) p.tienda = TIENDA.id;
+  } else {
+    p = { v: 1, t: st.tipo, l: st.l, p: st.p, h: st.h };
+    if (TIENDA !== GENERICA) p.tienda = TIENDA.id;
+    if (st.tipo !== 'caja') p.m = st.madera;
+    if (!SIN_ESTRUCTURA.includes(st.tipo)) p.e = st.hierro ? 'hierro' : 'madera';
+  }
   if (!st.cotas) p.c = 0;
   if (st.ref) p.ref = st.ref;
   u.search = new URLSearchParams(p).toString();
   return u.toString();
 }
 function mensajeWA() {
+  if (st.modo === 'foto') {
+    const r = ajusteInfo?.real || st;
+    const medidas = `${modeloIA?.nombre || 'mi objeto'} de ${fmt(r.l)} × ${fmt(r.p)} × ${fmt(r.h)} cm (ancho × profundidad × alto)`;
+    return TIENDA === GENERICA
+      ? `Mirá cómo queda: ${medidas}. Abrí el link y miralo a tamaño real en tu casa con la cámara:\n${linkActual()}`
+      : `Hola! Lo vi en mi casa con la cámara: ${medidas}. ¿Me pasás el precio?` + (st.ref ? `\nRef: ${st.ref}` : '') + `\n${linkActual()}`;
+  }
   const t = TIPOS[st.tipo].nombre.toLowerCase();
   const tono = MADERAS[st.madera].nombre.toLowerCase();
-  const medidas = `${t} de ${st.l} cm de ${NOMBRES.l} × ${st.p} cm de profundidad × ${st.h} cm de alto`;
+  const medidas = `${t} de ${fmt(st.l)} cm de ${NOMBRES.l} × ${fmt(st.p)} cm de profundidad × ${fmt(st.h)} cm de alto`;
   if (TIENDA === GENERICA) {
     return `Mirá cómo queda: ${medidas}. Abrí el link y miralo a tamaño real en tu casa con la cámara:\n${linkActual()}`;
   }
@@ -365,7 +811,7 @@ function mensajeWA() {
 $('waBtn').addEventListener('click', () => {
   const destino = TIENDA.whatsapp ? `https://wa.me/${TIENDA.whatsapp}` : 'https://wa.me/';
   $('waBtn').href = `${destino}?text=${encodeURIComponent(mensajeWA())}`;
-  track('click_whatsapp', { l: st.l, p: st.p, h: st.h, madera: st.madera });
+  track('click_whatsapp', { l: st.l, p: st.p, h: st.h, madera: st.modo === 'foto' ? null : st.madera, obj: st.obj });
 });
 $('copiarBtn').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(linkActual()); aviso('Link copiado'); track('link_copiado'); }
@@ -376,12 +822,57 @@ function aviso(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 // Modelo 3D
 const exportador = new GLTFExporter();
 let urlModelo = null, pendiente = 0;
+
+// El objeto creado con IA se lleva a tus medidas. Si sus proporciones difieren más de 10 %
+// de las tuyas, por defecto se mantiene la forma (escala pareja según tu medida más grande)
+// y se avisa; la persona puede forzar las tres medidas.
+function escenaIA() {
+  const escena = new THREE.Scene();
+  const producto = new THREE.Group(); producto.name = 'producto';
+  const m = modeloIA.raiz.clone(true);
+  m.position.set(0, 0, 0); m.scale.set(1, 1, 1); m.updateMatrixWorld(true);
+  const t0 = new THREE.Box3().setFromObject(m, true).getSize(new THREE.Vector3());
+  const f = { x: st.l / 100 / t0.x, y: st.h / 100 / t0.y, z: st.p / 100 / t0.z };
+  const deforma = Math.max(f.x, f.y, f.z) / Math.min(f.x, f.y, f.z) > 1.1;
+  let s = f;
+  if (deforma && st.ajuste === 'forma') {
+    const k = st.l >= st.p && st.l >= st.h ? 'x' : st.h >= st.p ? 'y' : 'z';
+    s = { x: f[k], y: f[k], z: f[k] };
+  }
+  m.scale.set(s.x, s.y, s.z); m.updateMatrixWorld(true);
+  const b1 = new THREE.Box3().setFromObject(m, true);
+  const c = b1.getCenter(new THREE.Vector3());
+  m.position.set(-c.x, -b1.min.y, -c.z); // centrado y apoyado en el piso
+  producto.add(m); escena.add(producto);
+  const tam = b1.getSize(new THREE.Vector3());
+  const real = { l: tam.x * 100, p: tam.z * 100, h: tam.y * 100 };
+  ajusteInfo = { deforma, real };
+  if (st.cotas) escena.add(cotas(THREE, tam.x, tam.z, tam.y, real));
+  return escena;
+}
+
 async function generar() {
   const n = ++pendiente;
-  const { escena } = armarModelo(THREE, { tipo: st.tipo, l: st.l, p: st.p, h: st.h }, { madera: st.madera, hierro: st.hierro, cotas: st.cotas, foto, colorFoto });
+  let escena;
+  if (st.modo === 'foto') {
+    if (!medidasCompletas()) {
+      ajusteInfo = null; pintarAjuste();
+      mv.removeAttribute('src'); urlModelo = null;
+      $('cargando').hidden = false;
+      $('cargando').textContent = 'Subí las fotos y poné las medidas: acá vas a ver el tamaño real.';
+      $('arBtn').lastChild.textContent = ' Ver en mi casa';
+      return;
+    }
+    if (modeloIA && st.obj === modeloIA.id) escena = escenaIA();
+    else { ajusteInfo = null; ({ escena } = armarModelo(THREE, { tipo: 'caja', l: st.l, p: st.p, h: st.h }, { cotas: st.cotas })); }
+    pintarFicha(); pintarAjuste();
+  } else {
+    ({ escena } = armarModelo(THREE, { tipo: st.tipo, l: st.l, p: st.p, h: st.h }, { madera: st.madera, hierro: st.hierro, cotas: st.cotas, foto, colorFoto }));
+  }
   const glb = await exportador.parseAsync(escena, { binary: true });
   if (n !== pendiente) return;
   const nueva = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+  if (revelarProximo) { revelarProximo = false; mv.classList.remove('revelar'); void mv.offsetWidth; mv.classList.add('revelar'); }
   mv.src = nueva;
   if (urlModelo) setTimeout((u) => URL.revokeObjectURL(u), 4000, urlModelo);
   urlModelo = nueva;
@@ -393,7 +884,7 @@ function actualizar() {
   pintarControles();
   history.replaceState(null, '', linkActual());
   if (qr) qr.makeCode(linkActual()); // el QR siempre lleva las medidas que están en pantalla
-  clearTimeout(tGen); tGen = setTimeout(generar, 180);
+  clearTimeout(tGen); tGen = setTimeout(generar, st.modo === 'foto' && modeloIA ? 450 : 180);
 }
 
 let primera = true;
@@ -403,11 +894,11 @@ mv.addEventListener('load', () => {
   if (primera) { primera = false; track('vista_3d'); setTimeout(revisarAR, 900); }
 });
 mv.addEventListener('ar-status', (e) => {
-  if (e.detail.status === 'session-started') track('ar_inicio', { modo: 'webxr' });
-  if (e.detail.status === 'object-placed') track('ar_colocado', { modo: 'webxr' });
+  if (e.detail.status === 'session-started') track('ar_inicio', { modo_ar: 'webxr', obj: st.obj });
+  if (e.detail.status === 'object-placed') track('ar_colocado', { modo_ar: 'webxr', obj: st.obj });
   if (e.detail.status === 'failed') { track('ar_fallo'); aviso('Este celular no pudo abrir la cámara en 3D'); }
 });
-$('arBtn').addEventListener('click', () => { if (esIOS) track('ar_intento', { modo: 'quick-look' }); });
+$('arBtn').addEventListener('click', () => { if (esIOS) track('ar_intento', { modo_ar: 'quick-look', obj: st.obj }); });
 
 function revisarAR() {
   const av = $('avisoNav');
@@ -452,7 +943,13 @@ if (esIOS && !enApp && !instalada) {
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
+pintarFotos();
+pintarMisObjetos();
 actualizar();
+if (st.modo === 'foto') consultarServidor();
+// Un link con ?obj= abre ese objeto; si no, se retoma el que se estaba creando.
+if (objURL) abrirObjeto(objURL, medidasCompletas() ? { l: st.l, p: st.p, h: st.h } : null);
+else if (st.modo === 'foto' && guardado('lo-veo-activo')) abrirObjeto(guardado('lo-veo-activo'));
 </script>
 </body>
 </html>
