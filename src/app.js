@@ -100,7 +100,8 @@ function pintarControles() {
   $('bloqueFotos').hidden = !foto_;
   $('bloqueNombre').hidden = !foto_;
   $('bloqueCrear').hidden = !foto_;
-  $('bloqueResultado').hidden = !(foto_ && modeloIA && st.obj === modeloIA.id);
+  // «¿Se parece?» y el aviso de ajuste son para quien creó el objeto, no para quien abre un link compartido.
+  $('bloqueResultado').hidden = !(foto_ && modeloIA && st.obj === modeloIA.id && objetosGuardados().some((o) => o.id === st.obj));
   $('bloqueMisObjetos').hidden = !foto_ || !objetosGuardados().length;
   document.querySelector('.acciones').hidden = foto_ && !(modeloIA && st.obj === modeloIA.id);
   $('crearBtn').textContent = foto_ && modeloIA && st.obj === modeloIA.id ? 'Crear otro objeto con estas fotos' : 'Crear mi objeto en 3D';
@@ -459,7 +460,7 @@ $('ajusteAviso').addEventListener('click', (e) => {
 });
 function pintarAjuste() {
   const a = $('ajusteAviso');
-  if (!(st.modo === 'foto' && modeloIA && st.obj === modeloIA.id && ajusteInfo?.deforma)) { a.hidden = true; return; }
+  if (!(st.modo === 'foto' && modeloIA && st.obj === modeloIA.id && ajusteInfo?.deforma && objetosGuardados().some((o) => o.id === st.obj))) { a.hidden = true; return; }
   const r = ajusteInfo.real;
   a.hidden = false;
   a.innerHTML = `<p><b>La forma creada no coincide del todo con tus medidas.</b> ${st.ajuste === 'forma'

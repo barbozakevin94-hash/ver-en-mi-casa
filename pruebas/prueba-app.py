@@ -1,0 +1,147 @@
+"""Prueba de la pantalla «Desde una foto» en Chrome real (celular simulado) contra el servidor local + Meshy simulado."""
+import os, re, sys, json, mimetypes
+from playwright.sync_api import sync_playwright
+
+BASE = 'http://127.0.0.1:8787/'
+NM = ''
+SAL = os.path.join(os.path.dirname(__file__), 'salida/')
+os.makedirs(SAL, exist_ok=True)
+errores, eventos = [], []
+ok = 0
+def bien(m):
+    global ok; ok += 1; print('✔', m)
+
+def ruta_cdn(route):
+    u = route.request.url
+    m = re.match(r'https://cdn\.jsdelivr\.net/npm/(three@[^/]+|@google/model-viewer@[^/]+)/(.*)', u)
+    if not m: return route.abort()
+    pkg = 'three' if m.group(1).startswith('three') else '@google/model-viewer'
+    f = NM + pkg + '/' + m.group(2)
+    if not os.path.exists(f): print('falta', f); return route.abort()
+    route.fulfill(path=f, content_type='application/javascript')
+
+with sync_playwright() as p:
+    nav = p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True,
+                            args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+    ctx = nav.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2, is_mobile=True, has_touch=True,
+                          user_agent='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36')
+    externos = []
+    ctx.route(re.compile(r'https://(us(-assets)?\.i\.posthog|cdnjs).*'), lambda r: r.abort())
+    pg = ctx.new_page()
+    pg.on('request', lambda r: externos.append(r.url) if not r.url.startswith(('http://127.0.0.1', 'blob:', 'data:')) and 'posthog' not in r.url else None)
+    pg.on('pageerror', lambda e: errores.append(str(e)))
+    pg.on('console', lambda m: eventos.append(m.text) if m.text.startswith('[evento]') else (errores.append(m.text) if m.type == 'error' and 'net::ERR' not in m.text and 'Failed to load resource' not in m.text else None))
+
+    # 1. Inicio: abre en «Desde una foto»
+    pg.goto(BASE); pg.wait_for_timeout(1500)
+    assert pg.get_attribute('#modoFoto', 'aria-pressed') == 'true'
+    assert pg.is_visible('#bloqueFotos') and not pg.is_visible('#bloqueTipos')
+    assert 'Subí las fotos' in pg.inner_text('#cargando')
+    pg.wait_for_function("document.getElementById('cupoTexto').textContent.length > 0")
+    assert 'objeto gratis' in pg.inner_text('#cupoTexto'), pg.inner_text('#cupoTexto')
+    pg.screenshot(path=SAL + '1-inicio.png', full_page=True)
+    bien('sin parámetros abre en «Desde una foto», con cupo: ' + pg.inner_text('#cupoTexto'))
+
+    # 2. Validación: crear sin fotos
+    pg.click('#crearBtn'); assert 'al menos una foto' in pg.inner_text('#errorObjeto'); bien('pide fotos antes de crear')
+
+    # 3. Fotos (2 de una vez) + nombre + medidas → vista previa del volumen
+    pg.set_input_files('#fotos input[data-i="0"]', [os.path.join(os.path.dirname(__file__), 'datos', f) for f in ('sillon-frente.jpg', 'sillon-costado.jpg')])
+    pg.wait_for_function("document.querySelectorAll('#fotos .slot.lleno').length === 2")
+    bien('carga 2 fotos de una vez (frente y costado)')
+    pg.click('#crearBtn'); assert 'tres medidas' in pg.inner_text('#errorObjeto'); bien('pide las 3 medidas (no las inventa)')
+    pg.fill('#nombreObj', 'Sillón de 3 cuerpos')
+    pg.fill('#l', '190'); pg.fill('#p', '85,5'); pg.fill('#h', '80')
+    pg.wait_for_function("document.getElementById('mv').loaded === true", timeout=30000)
+    pg.wait_for_timeout(800)
+    assert '190 × 85,5 × 80 cm' in pg.inner_text('#medidaGrande'), pg.inner_text('#medidaGrande')
+    assert 'Vista previa del tamaño' in pg.inner_text('#leyendaPill')
+    pg.screenshot(path=SAL + '2-fotos-y-medidas.png', full_page=True)
+    bien('con medidas muestra el volumen real (190 × 85,5 × 80) antes de crear')
+
+    # 4. Crear → progreso real → listo
+    pg.click('#crearBtn')
+    pg.wait_for_function("!document.getElementById('progreso').hidden")
+    pg.wait_for_function("/fila|Creando/.test(document.getElementById('progEtapa').textContent)", timeout=15000)
+    pg.screenshot(path=SAL + '3-creando.png', full_page=False)
+    bien('muestra la etapa real: ' + pg.inner_text('#progEtapa'))
+    pg.wait_for_function("!document.getElementById('bloqueResultado').hidden", timeout=60000)
+    pg.wait_for_function("document.getElementById('mv').loaded === true", timeout=30000)
+    pg.wait_for_timeout(1200)
+    assert 'Forma creada con IA' in pg.inner_text('#leyendaPill')
+    bien('objeto listo y cargado en el visor')
+
+    # 5. Ajuste: el GLB de prueba no tiene las proporciones pedidas → mantiene la forma y avisa
+    aviso = pg.inner_text('#ajusteAviso')
+    assert 'no coincide' in aviso and '190 × 380 × 218,5 cm' in aviso, aviso
+    pg.screenshot(path=SAL + '4-listo.png', full_page=True)
+    bien('detecta que la forma no coincide y mantiene proporciones: ' + re.search(r'quedó en (.*?) \(', aviso).group(1))
+    # medir lo que realmente carga el visor, sin cotas
+    pg.click('#cotasBtn'); pg.wait_for_timeout(1500)
+    pg.wait_for_function("document.getElementById('mv').loaded === true")
+    d = pg.evaluate("(() => { const v = document.getElementById('mv').getDimensions(); return [v.x, v.y, v.z].map(n => Math.round(n * 1000) / 10); })()")
+    assert d == [190.0, 218.5, 380.0], d
+    bien(f'el modelo en el visor mide {d[0]} × {d[2]} × {d[1]} cm (ancho × prof × alto), apoyado y centrado')
+    pg.click('[data-ajuste="exacto"]'); pg.wait_for_timeout(1500)
+    pg.wait_for_function("document.getElementById('mv').loaded === true")
+    d = pg.evaluate("(() => { const v = document.getElementById('mv').getDimensions(); return [v.x, v.y, v.z].map(n => Math.round(n * 1000) / 10); })()")
+    assert d == [190.0, 80.0, 85.5], d
+    bien(f'«Forzar mis 3 medidas» → {d[0]} × {d[2]} × {d[1]} cm exactos')
+    pg.click('#cotasBtn'); pg.wait_for_timeout(1500)
+    pg.wait_for_function("document.getElementById('mv').loaded === true")
+    bien('con cotas sumadas al GLB original también carga sin errores')
+    # 5b. Quien lo creó sube la versión liviana sola, en segundo plano
+    oid = re.search(r'obj=([A-Za-z0-9]{12})', pg.evaluate('location.href')).group(1)
+    for _ in range(40):
+        h = pg.evaluate(f"fetch('/api/modelo/{oid}', {{cache: 'no-store'}}).then(async r => [r.headers.get('x-liviano'), (await r.arrayBuffer()).byteLength])")
+        if h[0] == '1': break
+        pg.wait_for_timeout(500)
+    assert h[0] == '1', h
+    bien(f'el celular que lo creó dejó la versión liviana: 12,4 MB → {h[1]/1e6:.2f} MB')
+
+    # 6. Opinión, link y WhatsApp
+    pg.click('[data-parecido="1"]'); assert 'Ver en mi casa' in pg.inner_text('#parecidoGracias'); bien('registra «se parece»')
+    link = pg.evaluate('location.href')
+    assert re.search(r'obj=[A-Za-z0-9]{12}', link) and 'l=190' in link and 'aj=exacto' in link, link
+    bien('la URL lleva el objeto, las medidas y el ajuste: ' + link.split('?')[1])
+    assert pg.is_visible('#waBtn'); bien('aparecen WhatsApp y copiar link cuando el objeto está listo')
+    assert pg.is_visible('#bloqueMisObjetos') and 'Listo para ver' in pg.inner_text('#misObjetos'); bien('queda guardado en «Mis objetos»')
+
+    # 7. Abrir el link compartido en otro celular (contexto limpio)
+    ctx2 = nav.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    ctx2.route(re.compile(r'https://(us(-assets)?\.i\.posthog|cdnjs).*'), lambda r: r.abort())
+    pg2 = ctx2.new_page(); pg2.on('pageerror', lambda e: errores.append('link: ' + str(e)))
+    bajado = []
+    pg2.on('response', lambda r: bajado.append((r.url, r.headers.get('x-liviano'))) if '/api/modelo/' in r.url else None)
+    pg2.goto(link)
+    assert '/api/miniatura/' in (pg2.get_attribute('#mv', 'poster') or ''); bien('el link muestra la foto del objeto al instante mientras baja')
+    pg2.wait_for_function("document.getElementById('leyendaPill').textContent.includes('IA')", timeout=30000)
+    pg2.wait_for_function("document.getElementById('mv').loaded === true", timeout=30000); pg2.wait_for_timeout(1000)
+    assert '190 × 85,5 × 80 cm' in pg2.inner_text('#medidaGrande'), pg2.inner_text('#medidaGrande')
+    pg2.screenshot(path=SAL + '5-link-compartido.png', full_page=False)
+    assert len(bajado) == 1 and bajado[0][1] == '1', bajado
+    bien('el link compartido abre el mismo objeto, con las mismas medidas, bajando una sola vez la versión liviana')
+    assert not pg2.is_visible('#parecido') and not pg2.is_visible('#ajusteAviso'); bien('a quien abre el link no le pregunta «¿se parece?»')
+
+    # 8. El modo muebles sigue igual (link viejo de prueba)
+    pg3 = ctx2.new_page(); pg3.on('pageerror', lambda e: errores.append('mesa: ' + str(e)))
+    pg3.goto(BASE + '?t=mesa&l=180&p=90&h=75')
+    pg3.wait_for_function("document.getElementById('mv').loaded === true", timeout=30000); pg3.wait_for_timeout(500)
+    assert pg3.get_attribute('#modoMedidas', 'aria-pressed') == 'true' and pg3.is_visible('#bloqueTipos')
+    pg3.click('#cotasBtn'); pg3.wait_for_timeout(1200); pg3.wait_for_function("document.getElementById('mv').loaded === true")
+    d = pg3.evaluate("(() => { const v = document.getElementById('mv').getDimensions(); return [v.x, v.y, v.z].map(n => Math.round(n * 1000) / 10); })()")
+    assert d == [180.0, 75.0, 90.0], d
+    bien('el link de la mesa sigue abriendo «Elegir un mueble» con 180 × 90 × 75 exactos')
+
+    # 9. Segundo objeto en el mismo celular → sin cupo
+    pg.click('#fotos [data-quitar="1"]')
+    pg.click('#crearBtn'); pg.wait_for_function("!document.getElementById('errorObjeto').hidden", timeout=15000)
+    msg = pg.inner_text('#errorObjeto'); assert 'gratis' in msg, msg
+    bien('segundo objeto en el mismo celular: ' + msg)
+
+    nav.close()
+
+print('\nrecursos de otros servidores:', sorted(set(u.split('/')[2] for u in externos)) or 'ninguno')
+print('eventos:', sorted(set(re.search(r'evento: \'?(\w+)', e).group(1) for e in eventos if re.search(r'evento: \'?(\w+)', e))))
+if errores: print('ERRORES EN LA PÁGINA:', *errores[:10], sep='\n  '); sys.exit(1)
+print(f'\n{ok} pruebas OK, sin errores en la página')
