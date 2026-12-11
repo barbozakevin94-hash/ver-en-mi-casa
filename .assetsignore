@@ -1,0 +1,14 @@
+# Lo que NO se publica como archivo de la app
+.git
+.github
+.wrangler
+node_modules
+worker
+pruebas
+wrangler.jsonc
+package.json
+package-lock.json
+.assetsignore
+.gitignore
+.dev.vars
+README.md

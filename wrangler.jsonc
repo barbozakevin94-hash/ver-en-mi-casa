@@ -1,0 +1,23 @@
+// Lo veo en mi casa: la app (archivos estáticos) y su servidor (/api/*) en un solo Worker de Cloudflare.
+// La clave de Meshy NO va acá: se carga como secreto MESHY_API_KEY en el panel de Cloudflare.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lo-veo-en-mi-casa",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  // Sin id: Wrangler crea el espacio KV solo la primera vez que se publica.
+  "kv_namespaces": [{ "binding": "DATOS" }],
+  "vars": {
+    // Cupos para no quemar créditos de Meshy (cada objeto = 30 créditos ≈ USD 0,60).
+    "GRATIS_POR_DISPOSITIVO": "1",
+    "GRATIS_POR_IP_DIA": "3",
+    "TOPE_GLOBAL_DIA": "15",
+    "MESHY_BASE": "https://api.meshy.ai"
+  },
+  "observability": { "enabled": true }
+}
