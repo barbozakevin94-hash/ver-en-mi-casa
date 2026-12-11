@@ -1,5 +1,5 @@
 // Service worker de «Lo veo en mi casa».
-// - Librerías y fuentes (/vendor/, llevan la versión en la ruta): desde la caché, sin esperar a la red.
+// - Librerías, fuentes y fotos (/vendor/ e /img/, llevan la versión en la ruta): desde la caché, sin esperar a la red.
 // - Objetos creados con fotos: la versión liviana y la miniatura se guardan y se abren al instante la próxima vez.
 // - La página y la app: primero la red (siempre la última versión); si tarda más de 3 s o no hay conexión, lo guardado.
 // - El resto de /api/ va siempre a la red: es el estado real.
@@ -51,5 +51,5 @@ self.addEventListener('fetch', (e) => {
     if (/\/api\/(modelo|miniatura)\//.test(u.pathname)) e.respondWith(objeto(e.request));
     return;
   }
-  e.respondWith(u.pathname.includes('/vendor/') ? cachePrimero(e.request) : redPrimero(e.request));
+  e.respondWith(/\/(vendor|img)\//.test(u.pathname) ? cachePrimero(e.request) : redPrimero(e.request));
 });

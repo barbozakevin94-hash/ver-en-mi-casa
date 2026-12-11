@@ -823,9 +823,11 @@ async function glbIA() {
   return escribirGLB(glb);
 }
 
+// Sin objeto para mostrar, el visor muestra la sala de ejemplo (ver .vacia en index.html).
+function visorVacio(si) { $('visor').classList.toggle('vacio', si); }
 function vaciarVisor(texto) {
   ajusteInfo = null; pintarAjuste();
-  mv.removeAttribute('src'); urlModelo = null;
+  mv.removeAttribute('src'); urlModelo = null; visorVacio(true);
   $('cargando').hidden = false; $('cargando').textContent = texto;
   $('arBtn').lastChild.textContent = ' Ver en mi casa';
 }
@@ -840,15 +842,11 @@ async function generar() {
   } else if (st.modo === 'foto') {
     if (abriendo && !(modeloIA && st.obj === modeloIA.id)) {
       // Se está bajando el objeto: queda su foto de vista previa en lugar de una caja.
-      $('cargando').hidden = false; $('cargando').textContent = 'Abriendo el objeto…';
+      visorVacio(false); $('cargando').hidden = false; $('cargando').textContent = 'Abriendo el objeto…';
       return;
     }
     if (!medidasCompletas()) {
-      ajusteInfo = null; pintarAjuste();
-      mv.removeAttribute('src'); urlModelo = null;
-      $('cargando').hidden = false;
-      $('cargando').textContent = 'Subí las fotos y poné las medidas: acá vas a ver el tamaño real.';
-      $('arBtn').lastChild.textContent = ' Ver en mi casa';
+      vaciarVisor('Subí las fotos y poné las medidas: acá vas a ver el tamaño real.');
       return;
     }
     if (modeloIA && st.obj === modeloIA.id) glb = await glbIA();
@@ -876,7 +874,7 @@ function actualizar() {
 
 let primera = true;
 mv.addEventListener('load', () => {
-  $('cargando').hidden = true;
+  $('cargando').hidden = true; visorVacio(false);
   if (pendiente && mv.src === urlModelo) { $('arBtn').removeAttribute('aria-disabled'); $('arBtn').lastChild.textContent = ' Ver en mi casa'; }
   if (primera) { primera = false; track('vista_3d'); setTimeout(revisarAR, 900); }
 });

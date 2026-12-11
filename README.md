@@ -61,6 +61,10 @@ Eventos nuevos: `modo`, `foto_agregada`, `link_fotos`, `objeto_pedido`, `objeto_
 - **Versión liviana**: el celular que creó el objeto recomprime sus texturas a JPEG (color hasta 2048 px, el resto hasta 1024) y la sube a `/api/aligerado/:id`. El servidor verifica que la forma sea idéntica byte por byte y desde ahí la sirve a todos con caché permanente. Meshy se pide sin mapas PBR (eran 5,7 MB de 9,4 MB).
 - **Service worker**: librerías y objetos livianos desde la caché del celular; la página desde la red (si tarda más de 3 s, lo guardado).
 
+## Visor vacío (sala de ejemplo)
+
+Mientras no hay nada para mostrar (al abrir en «Buscar con IA», o en «Desde una foto» sin medidas), el visor muestra una sala real donde un sillón aparece a tamaño real con sus cotas, como en la cámara. Las dos fotos (la sala con el sillón y la misma sala vacía) se hicieron con Higgsfield (Nano Banana Pro) y están en `img/escena-1/` (WebP de 700, 1000 y 1400 px; la sala vacía es solo el recorte del sillón, 5 KB). La retícula del piso es el círculo del logo; las cotas y la animación son SVG y CSS (`.vacia` en `index.html`), se ven una vez y respetan «reducir movimiento». `visorVacio()` en `src/app.js` la prende y la apaga. Si se cambian las fotos, usar una carpeta nueva (`escena-2`): `/img/*` tiene caché de un año. La imagen para compartir es `og-sala.jpg`.
+
 ## Fotos desde un link
 
 Lee `og:image`, `itemprop=image`, JSON-LD y galerías con `data-zoom`; en tiendas Shopify (`/products/...`) trae todas las fotos del producto. Mercado Libre, Instagram y Facebook bloquean la lectura automática: la app le explica a la persona cómo guardar las fotos y subirlas.
