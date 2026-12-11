@@ -116,7 +116,68 @@ r = await fetch(B + 'nada'); assert.equal(r.status, 404); bien('ruta inexistente
 // 9. Link de producto: Mercado Libre explica qué hacer
 {
   const r = await post('link', { url: 'https://articulo.mercadolibre.com.uy/MLU-123456789-sillon-_JM' });
-  const b = await r.json(); assert.ok(!r.ok && /guardá 2 o 3 fotos/.test(b.mensaje), JSON.stringify(b));
-  bien('link de Mercado Libre → explica cómo guardar y subir las fotos');
+  const b = await r.json(); assert.ok(!r.ok && /captura de pantalla/.test(b.mensaje), JSON.stringify(b));
+  bien('link de Mercado Libre → pide una captura de la publicación');
+}
+// 10. Revisar una publicación: link legible, captura, Facebook (no se puede leer) y caché
+{
+  const d = disp();
+  let r = await post('revisar', { dispositivo: d, url: 'http://127.0.0.1:9020/producto' });
+  let b = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(b));
+  assert.equal(b.producto.nombre, 'Sillón Nórdico 3 cuerpos'); assert.equal(b.producto.precio, 12990); assert.equal(b.producto.moneda, 'UYU');
+  assert.deepEqual(b.fotos, ['https://tienda-prueba.com.uy/sillon.jpg', 'https://tienda-prueba.com.uy/sillon-2.jpg']); assert.equal(b.producto.medidas, null);
+  bien('link legible → producto exacto con precio y fotos de la página, sin inventar medidas');
+  r = await post('revisar', { dispositivo: d, url: 'http://127.0.0.1:9020/producto' }); b = await r.json();
+  assert.equal(b.guardado, true); bien('el mismo link se responde desde la caché (no vuelve a gastar)');
+
+  const captura = 'data:image/jpeg;base64,' + Buffer.alloc(2000, 9).toString('base64');
+  r = await post('revisar', { dispositivo: d, captura }); b = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(b));
+  assert.deepEqual(b.producto.medidas, { l: 190, p: 85, h: 80, fuente: 'publicacion' }); assert.deepEqual(b.recorte, [0.1, 0.2, 0.9, 0.6]);
+  bien('captura → nombre, precio, medidas de la publicación y dónde recortar la foto');
+
+  r = await post('revisar', { dispositivo: d, url: 'https://www.facebook.com/share/abc123/' }); b = await r.json();
+  assert.equal(r.status, 422); assert.match(b.mensaje, /iniciar sesión/);
+  const log = await (await fetch('http://127.0.0.1:9020/_log')).json();
+  assert.ok(log.some((x) => x.forzado), 'tenía que pedirle el resultado de nuevo');
+  bien('Facebook sin captura → explica el motivo (y el servidor le exige el resultado a la IA si no lo da)');
+
+  const usado = log.find((x) => x.conImagen); assert.equal(usado.modelo, 'claude-haiku-5-5');
+  assert.ok(log.find((x) => x.herramientas.includes('web_fetch_20250910')).herramientas.includes('web_search_20250305'));
+  bien('usa claude-haiku-5-5 con búsqueda web y lectura de páginas');
+
+  r = await post('revisar', { dispositivo: d }); assert.equal(r.status, 400); bien('sin link ni captura → pide uno de los dos');
+}
+
+// 11. Buscar más barato: solo links que salieron de la búsqueda, ordenados, en pesos
+{
+  const d = disp();
+  const producto = { nombre: 'Sillón Nórdico 3 cuerpos', marca: 'Nordik', precio: 12990, moneda: 'UYU', tienda: 'Marketplace', url: 'https://www.facebook.com/marketplace/item/1' };
+  let r = await post('comparar', { dispositivo: d, producto }); let b = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(b));
+  const tiendas = b.ofertas.map((o) => o.tienda);
+  assert.ok(!tiendas.includes('Inventada'), 'no puede aparecer un link que no salió de la búsqueda');
+  assert.deepEqual(tiendas, ['Tienda A', 'Tienda B'], 'primero el mismo producto, después el parecido');
+  const a = b.ofertas.find((o) => o.tienda === 'Tienda A'); assert.equal(a.ahorro_uyu, 3000); assert.equal(a.coincidencia, 'mismo');
+  const tb = b.ofertas.find((o) => o.tienda === 'Tienda B'); assert.equal(tb.precio_uyu, Math.round(230 * b.cotizacion));
+  bien(`descarta el link inventado y el repetido, pasa dólares a pesos (dólar ${b.cotizacion}) y calcula el ahorro`);
+  r = await post('comparar', { dispositivo: d, producto }); b = await r.json(); assert.equal(b.guardado, true); bien('la misma búsqueda sale de la caché');
+  for (let i = 0; i < 5; i++) await post('comparar', { dispositivo: d, producto: { ...producto, precio: 13000 + i } });
+  r = await post('comparar', { dispositivo: d, producto: { ...producto, precio: 20000 } }); assert.equal(r.status, 429); bien('tope de 5 búsquedas de precio por celular por día');
+}
+
+// 12. Compartir desde Android: link + captura → abre la app y se revisa sola
+{
+  const f = new FormData();
+  f.append('title', 'Mirá esto'); f.append('text', 'Sillón https://www.facebook.com/share/xyz/ lindo');
+  f.append('captura', new Blob([Buffer.alloc(500, 1)], { type: 'image/jpeg' }), 'c.jpg');
+  const r = await fetch('http://127.0.0.1:8787/compartir', { method: 'POST', body: f, redirect: 'manual' });
+  assert.equal(r.status, 303);
+  const destino = new URL(r.headers.get('location'));
+  assert.equal(destino.searchParams.get('link'), 'https://www.facebook.com/share/xyz/');
+  const id = destino.searchParams.get('compartido'); assert.match(id, /^[A-Za-z0-9]{12}$/);
+  const img = await fetch(B + 'compartido/' + id); assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  bien('«Compartir → Lo veo en mi casa» trae el link y la captura a la app');
 }
 console.log(`\n${ok} pruebas OK`);

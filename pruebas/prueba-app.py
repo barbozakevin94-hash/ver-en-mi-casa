@@ -139,6 +139,40 @@ with sync_playwright() as p:
     msg = pg.inner_text('#errorObjeto'); assert 'gratis' in msg, msg
     bien('segundo objeto en el mismo celular: ' + msg)
 
+
+    # 10. «¿Lo estás viendo en una página?»: captura → ficha, medidas, foto recortada y precios
+    ctx3 = nav.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    ctx3.route(re.compile(r'https://(us(-assets)?\.i\.posthog|cdnjs|tienda-prueba).*'), lambda r: r.abort())
+    pg4 = ctx3.new_page(); pg4.on('pageerror', lambda e: errores.append('revisar: ' + str(e)))
+    pg4.on('console', lambda m: eventos.append(m.text) if m.text.startswith('[evento]') else None)
+    pg4.goto(BASE); pg4.wait_for_function("document.getElementById('cupoTexto').textContent.length > 0")
+    assert pg4.is_visible('#bloqueRevisar'); bien('en «Desde una foto» aparece «¿Lo estás viendo en una página?»')
+    pg4.set_input_files('#capturaInput', os.path.join(os.path.dirname(__file__), 'datos', 'captura-marketplace.jpg'))
+    pg4.wait_for_function("!document.getElementById('producto').hidden", timeout=30000)
+    ficha = pg4.inner_text('#producto')
+    assert 'Sillón Nórdico 3 cuerpos' in ficha and '$ 12.990' in ficha and '190 × 85 × 80 cm' in ficha, ficha
+    assert pg4.input_value('#nombreObj') == 'Sillón Nórdico 3 cuerpos'
+    assert [pg4.input_value(f'#{k}') for k in 'lph'] == ['190', '85', '80']
+    assert pg4.evaluate("document.getElementById('l').closest('.campo').classList.contains('dePublicacion')")
+    assert pg4.evaluate("document.querySelectorAll('#fotos .slot.lleno').length") == 1
+    w, h = pg4.evaluate("(async () => { const i = new Image(); i.src = document.querySelector('#fotos .slot img').src; await i.decode(); return [i.naturalWidth, i.naturalHeight]; })()")
+    assert abs(w / h - (0.84 * 1170) / (0.44 * 2532)) < 0.05, (w, h)
+    pg4.screenshot(path=SAL + '7-captura-revisada.png', full_page=True)
+    bien('captura → ficha con precio, nombre y medidas cargadas (marcadas para revisar) y la foto del producto recortada')
+    pg4.click('#compararBtn')
+    pg4.wait_for_function("document.querySelectorAll('#ofertas .oferta').length > 0", timeout=30000)
+    ofertas = pg4.inner_text('#ofertas')
+    assert 'Inventada' not in ofertas and 'Ahorrás' in ofertas and ofertas.index('Tienda A') < ofertas.index('Tienda B'), ofertas
+    assert 'El mismo producto está más barato en 1 lugar y hay 1 parecido a menor precio' in ofertas, ofertas
+    assert pg4.get_attribute('#ofertas .oferta', 'target') == '_blank'
+    pg4.screenshot(path=SAL + '8-mas-barato.png', full_page=True)
+    bien('«Buscar más barato» → ofertas con link, precio en pesos y ahorro; nada inventado')
+    pg4.goto(BASE + '?modo=foto&link=' + 'http://127.0.0.1:9020/producto')
+    pg4.wait_for_function("!document.getElementById('producto').hidden", timeout=30000)
+    assert pg4.input_value('#linkProd') == 'http://127.0.0.1:9020/producto' and '$ 12.990' in pg4.inner_text('#producto')
+    assert pg4.evaluate("document.querySelectorAll('#fotosLink [data-url]').length") == 2
+    bien('link que llega desde «Compartir» → se revisa solo y trae las fotos de la página')
+    ctx3.close()
     nav.close()
 
 print('\nrecursos de otros servidores:', sorted(set(u.split('/')[2] for u in externos)) or 'ninguno')

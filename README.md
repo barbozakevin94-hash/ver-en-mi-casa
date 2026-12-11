@@ -64,3 +64,17 @@ Eventos nuevos: `modo`, `foto_agregada`, `link_fotos`, `objeto_pedido`, `objeto_
 ## Fotos desde un link
 
 Lee `og:image`, `itemprop=image`, JSON-LD y galerías con `data-zoom`; en tiendas Shopify (`/products/...`) trae todas las fotos del producto. Mercado Libre, Instagram y Facebook bloquean la lectura automática: la app le explica a la persona cómo guardar las fotos y subirlas.
+
+## «¿Lo estás viendo en una página?» (revisar y buscar más barato)
+
+En «Desde una foto», la persona pega el link de la publicación o sube una **captura de pantalla** (sirve para cualquier página o app: Mercado Libre, Marketplace, Instagram, tiendas). `/api/revisar`:
+
+1. Lee la página directo si se puede (gratis): fotos, título, precio (og, JSON-LD, Shopify).
+2. Con IA (Claude, `MODELO_IA`, por defecto `claude-haiku-5-5`) identifica **ese** producto: nombre, marca, modelo, precio y moneda, tienda, y las **medidas solo si están escritas** en la publicación o en la ficha oficial del fabricante (nunca estimadas). En una captura, además marca dónde está la foto del producto y la app la recorta. Usa búsqueda web y lectura de páginas legítimas: respetan logins y `robots.txt`; por eso Facebook e Instagram se revisan desde la captura.
+3. Las medidas encontradas se cargan en los campos marcadas en color para que la persona las revise.
+
+«Buscar más barato» (`/api/comparar`) busca el mismo producto en tiendas de Uruguay. Solo acepta links que salieron de la búsqueda o de una página leída en esa misma consulta (descarta cualquier link inventado), pasa los dólares a pesos con la cotización del día (ExchangeRate-API, guardada 12 h) y muestra primero el mismo producto y después los parecidos, con el ahorro.
+
+**Android con la app instalada:** desde Mercado Libre, Marketplace o la galería, «Compartir → Lo veo en mi casa» manda el link o la captura y se revisa sola (`share_target` en el manifest → `POST /compartir`).
+
+Costos y límites (en `wrangler.jsonc`): búsqueda web USD 10 cada 1.000 búsquedas + texto procesado. `REVISAR_POR_DISPOSITIVO_DIA` (20), `COMPARAR_POR_DISPOSITIVO_DIA` (5), `IA_TOPE_GLOBAL_DIA` (300). Las respuestas se guardan 6 h por link o producto: la misma consulta no se vuelve a pagar. Secreto necesario: `ANTHROPIC_API_KEY` (sin él, los links legibles siguen funcionando sin IA).

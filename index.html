@@ -204,6 +204,33 @@ model-viewer{width:100%;height:min(58vh,560px);min-height:340px;display:block;--
 .misObjetos img,.misObjetos i{width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none;background:var(--line)}
 .misObjetos b{display:block;font-size:15px}
 .misObjetos small{color:var(--soft);font-size:13px}
+.capturaBtn{position:relative;display:flex;justify-content:center;align-items:center;gap:8px;margin-top:10px;width:100%;min-height:48px;font-size:15px;cursor:pointer}
+.capturaBtn::before{content:"";width:18px;height:18px;border:2px solid currentColor;border-radius:4px;box-shadow:inset 0 -6px 0 -4px currentColor}
+.capturaBtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.capturaBtn.ocupado,#revisarBtn[disabled]{opacity:.55;pointer-events:none}
+#revisarEstado:empty{display:none}
+.producto{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px;display:grid;gap:10px}
+.prodTop{display:flex;gap:12px;align-items:center}
+.prodTop img{width:72px;height:72px;border-radius:10px;object-fit:cover;background:#fff;flex:none}
+.prodTop b{display:block;font-size:16px;line-height:1.25}
+.prodTop small{display:block;color:var(--soft);font-size:13px;margin-top:2px}
+.precioProd{display:block;font-family:"EB Garamond",Georgia,serif;font-size:24px;font-weight:600;margin-top:2px}
+.precioProd small{display:inline;font-family:Inter,system-ui,sans-serif;font-size:13px;font-weight:400;color:var(--soft)}
+.medProd{margin:0;font-size:13.5px;color:var(--soft);line-height:1.4}
+.medProd b{color:var(--ink)}
+.producto .fila .btn{flex:1;min-height:46px;font-size:15px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+#compararBtn{background:var(--verde-fondo);border-color:var(--verde-fondo);color:#fff}
+#compararBtn[disabled]{opacity:.6}
+.ofertas{display:grid;gap:8px}
+.ofertas>p{margin:0;font-size:12.5px;color:var(--soft);line-height:1.4}
+.oferta{display:grid;grid-template-columns:1fr auto;gap:2px 10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-decoration:none;color:var(--ink);background:var(--bg)}
+.oferta .tiendaO{font-weight:600;font-size:15px}
+.oferta .precioO{font-family:"EB Garamond",Georgia,serif;font-size:21px;font-weight:600;text-align:right;white-space:nowrap}
+.oferta small{color:var(--soft);font-size:12.5px;grid-column:1/-1;line-height:1.35}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;border-radius:99px;padding:1px 8px;margin-right:6px;background:var(--line);color:var(--ink)}
+.chip.mismo{background:#d8ecdf;color:#1d5a35}
+.ahorro{font-size:12.5px;font-weight:600;color:#1d7a43;text-align:right}
+.campo.dePublicacion{box-shadow:inset 0 0 0 2px var(--miel)}
 .revelar{animation:revelar .9s cubic-bezier(.2,.8,.2,1)}
 @keyframes revelar{from{opacity:0;transform:scale(.92);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
 </style>
@@ -227,16 +254,20 @@ model-viewer{width:100%;height:min(58vh,560px);min-height:340px;display:block;--
     </div>
   </div>
 
+  <div class="bloque" id="bloqueRevisar" hidden>
+    <h2>¿Lo estás viendo en una página?</h2>
+    <p class="ayuda">Pegá el link o subí una captura de pantalla de la publicación (Mercado Libre, Marketplace, Instagram o cualquier tienda): revisamos ese producto, su precio y sus medidas, y te buscamos si está más barato.</p>
+    <div class="linkFila"><input id="linkProd" type="url" inputmode="url" placeholder="Pegá el link de la publicación" aria-label="Link de la publicación" autocomplete="off"><button class="btn" id="revisarBtn">Revisar</button></div>
+    <label class="btn capturaBtn" id="capturaBtn"><input type="file" accept="image/*" id="capturaInput">Subir captura de la publicación</label>
+    <p class="ayuda" id="revisarEstado" role="status" aria-live="polite"></p>
+    <div class="producto" id="producto" hidden></div>
+    <div class="fotosLink" id="fotosLink"></div>
+  </div>
+
   <div class="bloque" id="bloqueFotos" hidden>
     <h2>Fotos de tu objeto</h2>
     <div class="fotos" id="fotos"></div>
     <p class="ayuda">Fotos reales del mismo objeto, entero y sin cortar, con el fondo despejado. La primera, de frente. Con 2 a 4 fotos (costado, atrás) la forma sale más fiel.</p>
-    <details class="desdeLink" id="desdeLink">
-      <summary>¿Lo viste en una tienda online? Traé las fotos desde el link</summary>
-      <div class="linkFila"><input id="linkProd" type="url" inputmode="url" placeholder="Pegá el link del producto" aria-label="Link del producto"><button class="btn" id="traerFotos">Traer fotos</button></div>
-      <p class="ayuda" id="linkEstado" role="status"></p>
-      <div class="fotosLink" id="fotosLink"></div>
-    </details>
   </div>
 
   <div class="bloque" id="bloqueNombre" hidden>

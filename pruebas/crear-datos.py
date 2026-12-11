@@ -18,4 +18,8 @@ for nom, col in [('frente', (150, 95, 60)), ('costado', (140, 90, 55))]:
     im = Image.new('RGB', (1600, 1200), (235, 232, 226)); d = ImageDraw.Draw(im)
     d.rectangle([300, 500, 1300, 900], fill=col); d.rectangle([300, 300, 1300, 520], fill=tuple(c - 20 for c in col))
     im.save(os.path.join(D, f'sillon-{nom}.jpg'), quality=90)
+im = Image.new('RGB', (1170, 2532), (250, 250, 250)); d = ImageDraw.Draw(im)
+d.rectangle([0, 0, 1170, 200], fill=(59, 89, 152)); d.rectangle([117, 506, 1053, 1519], fill=(120, 120, 125))
+d.text((60, 1600), 'Sillon Nordico 3 cuerpos  $ 12.990', fill=(0, 0, 0))
+im.save(os.path.join(D, 'captura-marketplace.jpg'), quality=85)  # captura de una publicación
 print('datos de prueba en', D)

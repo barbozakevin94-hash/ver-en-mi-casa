@@ -8,7 +8,7 @@
   "assets": {
     "directory": "./",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/compartir"]
   },
   // Sin id: Wrangler crea el espacio KV solo la primera vez que se publica.
   "kv_namespaces": [{ "binding": "DATOS" }],
@@ -17,7 +17,12 @@
     "GRATIS_POR_DISPOSITIVO": "1",
     "GRATIS_POR_IP_DIA": "3",
     "TOPE_GLOBAL_DIA": "15",
-    "MESHY_BASE": "https://api.meshy.ai"
+    "MESHY_BASE": "https://api.meshy.ai",
+    // IA para revisar publicaciones y buscar precios (clave en el secreto ANTHROPIC_API_KEY).
+    "MODELO_IA": "claude-haiku-5-5",
+    "REVISAR_POR_DISPOSITIVO_DIA": "20",
+    "COMPARAR_POR_DISPOSITIVO_DIA": "5",
+    "IA_TOPE_GLOBAL_DIA": "300"
   },
   "observability": { "enabled": true }
 }

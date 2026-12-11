@@ -97,6 +97,7 @@ function pintarControles() {
   $('bloqueEstructura').hidden = foto_ || SIN_ESTRUCTURA.includes(st.tipo);
   $('bloqueMadera').hidden = foto_ || st.tipo === 'caja';
   $('bloqueFoto').hidden = foto_ || st.tipo !== 'caja';
+  $('bloqueRevisar').hidden = !foto_;
   $('bloqueFotos').hidden = !foto_;
   $('bloqueNombre').hidden = !foto_;
   $('bloqueCrear').hidden = !foto_;
@@ -173,6 +174,7 @@ function mostrarErrores() {
 }
 for (const k of ['l', 'p', 'h']) {
   $(k).addEventListener('input', () => {
+    $(k).closest('.campo').classList.remove('dePublicacion');
     const v = validarCampo(k); mostrarErrores(); ocultarError();
     if (v === undefined && st[k] !== null) { st[k] = null; actualizar(); }
     else if (typeof v === 'number' && v !== st[k]) { st[k] = v; actualizar(); }
@@ -241,19 +243,141 @@ $('fotos').addEventListener('click', (e) => {
   const quedan = fotos.filter(Boolean); fotos.fill(null); quedan.forEach((f, i) => (fotos[i] = f));
   pintarFotos();
 });
-$('traerFotos').addEventListener('click', async () => {
-  const url = $('linkProd').value.trim(); if (!url) { $('linkProd').focus(); return; }
-  $('linkEstado').textContent = 'Buscando las fotos del producto…'; $('fotosLink').innerHTML = '';
-  let r, b;
-  try { r = await fetch(new URL('link', API), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }); b = await r.json(); }
-  catch (err) { r = { ok: false }; b = { mensaje: 'No pudimos abrir ese link. Subí fotos del producto.' }; }
-  track('link_fotos', { ok: r.ok, cantidad: b.fotos?.length || 0 });
-  if (!r.ok) { $('linkEstado').textContent = b.mensaje || 'No pudimos leer esa página. Subí fotos del producto.'; return; }
-  $('linkEstado').textContent = 'Tocá las fotos que muestran el producto entero (hasta 4). La primera que elijas va de frente.';
-  $('fotosLink').innerHTML = b.fotos.map((u) => `<button type="button" data-url="${esc(u)}" aria-pressed="false"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('');
-  if (b.titulo && !$('nombreObj').value) { $('nombreObj').value = b.titulo.slice(0, 60); pintarFicha(); }
-  pintarFotos();
+// --- «¿Lo estás viendo en una página?»: link o captura → el producto exacto, sus fotos y sus medidas ---
+let productoActual = null; // lo que devolvió /api/revisar
+const precioTexto = (v, mon) => (mon === 'USD' ? 'U$S ' : '$ ') + Math.round(v).toLocaleString('es-UY');
+function estadoRevisar(t) { $('revisarEstado').textContent = t || ''; }
+function ocupadoRevisar(si) { $('revisarBtn').disabled = si; $('capturaBtn').classList.toggle('ocupado', si); }
+
+// Captura: se achica para mandarla (lado mayor 1568 px, lo que lee mejor la IA) y se guarda entera para recortar la foto.
+async function prepararCaptura(archivo) {
+  const url = URL.createObjectURL(archivo);
+  const img = await cargarImagen(url);
+  const s = Math.min(1, 1568 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return { img, url, dataUrl: c.toDataURL('image/jpeg', 0.85) };
+}
+// Recorta la foto del producto que la IA marcó en la captura (con un margen de 2 %).
+function recortar(img, [x0, y0, x1, y1]) {
+  const W = img.naturalWidth, H = img.naturalHeight, m = 0.02;
+  const ax = Math.max(0, (x0 - m) * W), ay = Math.max(0, (y0 - m) * H);
+  const bx = Math.min(W, (x1 + m) * W), by = Math.min(H, (y1 + m) * H);
+  const lienzo = (max, calidad) => {
+    const w = bx - ax, h = by - ay, s = Math.min(1, max / Math.max(w, h));
+    const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+    c.getContext('2d').drawImage(img, ax, ay, w, h, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', calidad);
+  };
+  return { src: lienzo(1280, 0.86), mini: lienzo(240, 0.7) };
+}
+
+async function revisarPublicacion({ url, archivo }) {
+  if (!url && !archivo) return;
+  ocupadoRevisar(true); ocultarError();
+  estadoRevisar(archivo ? 'Leyendo la captura…' : 'Revisando la publicación…');
+  $('producto').hidden = true; $('fotosLink').innerHTML = '';
+  let captura = null;
+  try {
+    if (archivo) captura = await prepararCaptura(archivo);
+    const r = await fetch(new URL('revisar', API), {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ dispositivo, url: url || undefined, captura: captura?.dataUrl }),
+    });
+    const b = await r.json();
+    track('publicacion_revisada', { ok: r.ok, codigo: b.error || null, con_link: !!url, con_captura: !!archivo, ia: !!b.ia, medidas: !!b.producto?.medidas, precio: !!b.producto?.precio });
+    if (!r.ok) { estadoRevisar(b.mensaje || 'No pudimos revisar esa publicación. Probá con una captura.'); return; }
+    productoActual = b.producto;
+    // Nombre
+    if (b.producto.nombre) { $('nombreObj').value = b.producto.nombre.slice(0, 60); }
+    // Medidas: solo las que dice la publicación o el fabricante; quedan marcadas para que la persona las revise.
+    const med = b.producto.medidas;
+    for (const k of ['l', 'p', 'h']) $(k).closest('.campo').classList.toggle('dePublicacion', !!med);
+    if (med) Object.assign(st, { l: med.l, p: med.p, h: med.h });
+    // Fotos: la recortada de la captura y/o las de la página
+    if (b.recorte && captura) { const f = recortar(captura.img, b.recorte); const libre = fotos.indexOf(null); fotos[libre >= 0 ? libre : 0] = f; }
+    if (b.fotos?.length) {
+      $('fotosLink').innerHTML = b.fotos.map((u) => `<button type="button" data-url="${esc(u)}" aria-pressed="false"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('');
+      if (!fotos.some(Boolean)) fotos[0] = { src: b.fotos[0], mini: b.fotos[0] };
+    }
+    pintarFotos(); pintarProducto(b); actualizar();
+    estadoRevisar(b.fotos?.length > 1 ? 'Tocá las fotos que muestran el producto entero (hasta 4). La primera va de frente.' : '');
+  } catch (e) {
+    estadoRevisar('No pudimos revisar esa publicación ahora. Revisá la conexión y probá de nuevo.');
+  } finally {
+    ocupadoRevisar(false);
+    if (captura) URL.revokeObjectURL(captura.url);
+  }
+}
+
+function pintarProducto(b) {
+  const p = b.producto, el = $('producto');
+  const foto = fotos.find(Boolean)?.mini || b.fotos?.[0] || '';
+  const sub = [p.marca, p.modelo, p.tienda].filter(Boolean).join(' · ');
+  const fx = servidor?.cotizacion;
+  const precio = p.precio ? `<span class="precioProd">${precioTexto(p.precio, p.moneda)}${p.moneda === 'USD' && fx ? ` <small>(~${precioTexto(p.precio * fx, 'UYU')})</small>` : ''}</span>` : '';
+  const med = p.medidas
+    ? `<p class="medProd">Medidas ${p.medidas.fuente === 'fabricante' ? 'del fabricante' : 'de la publicación'}: <b>${fmt(p.medidas.l)} × ${fmt(p.medidas.p)} × ${fmt(p.medidas.h)} cm</b>. Ya las pusimos abajo: revisalas antes de crear el objeto.</p>`
+    : '<p class="medProd">La publicación no dice las medidas: medilo con una cinta o preguntale al vendedor, y ponelas abajo.</p>';
+  el.innerHTML = `<div class="prodTop">${foto ? `<img src="${esc(foto)}" alt="" referrerpolicy="no-referrer">` : ''}<div><b>${esc(p.nombre || 'Producto')}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${precio}</div></div>
+    ${med}
+    <div class="fila">${servidor?.ia ? '<button class="btn" id="compararBtn" type="button">Buscar más barato</button>' : ''}${p.url ? `<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">Ver publicación</a>` : ''}</div>
+    <div class="ofertas" id="ofertas"></div>`;
+  el.hidden = false;
+}
+
+async function compararPrecios() {
+  if (!productoActual) return;
+  const btn = $('compararBtn');
+  btn.disabled = true; btn.textContent = 'Buscando precios…';
+  $('ofertas').innerHTML = '<p>Estamos buscando en tiendas de Uruguay. Puede tardar hasta un minuto.</p>';
+  try {
+    const r = await fetch(new URL('comparar', API), {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ dispositivo, producto: { ...productoActual, medidas: medidasCompletas() ? { l: st.l, p: st.p, h: st.h } : productoActual.medidas } }),
+    });
+    const b = await r.json();
+    if (!r.ok) { $('ofertas').innerHTML = `<p>${esc(b.mensaje || 'No pudimos buscar precios ahora.')}</p>`; track('precios_buscados', { ok: false, codigo: b.error || null }); return; }
+    pintarOfertas(b);
+    track('precios_buscados', { ok: true, ofertas: b.ofertas.length, mas_barata: b.ofertas.some((o) => o.ahorro_uyu > 0) });
+  } catch (e) {
+    $('ofertas').innerHTML = '<p>No pudimos buscar precios ahora. Revisá la conexión y probá de nuevo.</p>';
+  } finally { btn.disabled = false; btn.textContent = 'Buscar más barato'; }
+}
+
+function pintarOfertas(b) {
+  const masBaratas = b.ofertas.filter((o) => b.referencia_uyu === null || o.ahorro_uyu > 0);
+  const lista = masBaratas.length ? masBaratas : b.ofertas;
+  const mismos = masBaratas.filter((o) => o.coincidencia === 'mismo').length, parecidos = masBaratas.length - mismos;
+  const lugares = (n) => (n === 1 ? '1 lugar' : `${n} lugares`);
+  const encabezado = !b.ofertas.length
+    ? 'No encontramos este producto en otras tiendas de Uruguay.'
+    : b.referencia_uyu === null ? 'Estos son los precios que encontramos.'
+      : mismos ? `El mismo producto está más barato en ${lugares(mismos)}${parecidos ? ` y hay ${parecidos === 1 ? '1 parecido' : parecidos + ' parecidos'} a menor precio` : ''}.`
+        : parecidos ? `No encontramos el mismo más barato, pero hay ${parecidos === 1 ? '1 parecido' : parecidos + ' parecidos'} a menor precio.`
+          : 'No lo encontramos más barato: estos son otros precios que vimos.';
+  $('ofertas').innerHTML = `<p><b>${encabezado}</b> Precios vistos hoy en internet: confirmalos en cada tienda antes de comprar.${b.cotizacion ? ` Dólar a $ ${String(b.cotizacion).replace('.', ',')} (ExchangeRate-API).` : ''}</p>` +
+    lista.map((o) => `<a class="oferta" href="${esc(o.url)}" target="_blank" rel="noopener" data-tienda="${esc(o.tienda)}">
+      <span class="tiendaO">${esc(o.tienda)}</span><span class="precioO">${precioTexto(o.precio, o.moneda)}</span>
+      <small><span class="chip ${o.coincidencia === 'mismo' ? 'mismo' : ''}">${o.coincidencia === 'mismo' ? 'Mismo producto' : 'Parecido'}</span>${o.moneda === 'USD' ? `~${precioTexto(o.precio_uyu, 'UYU')} · ` : ''}${esc(o.titulo)}${o.nota ? ` · ${esc(o.nota)}` : ''}</small>
+      ${o.ahorro_uyu > 0 ? `<span class="ahorro" style="grid-column:1/-1">Ahorrás ~${precioTexto(o.ahorro_uyu, 'UYU')}</span>` : ''}
+    </a>`).join('');
+}
+
+$('revisarBtn').addEventListener('click', () => {
+  const url = $('linkProd').value.trim();
+  if (!url) { $('linkProd').focus(); return; }
+  revisarPublicacion({ url });
 });
+$('linkProd').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('revisarBtn').click(); });
+$('capturaInput').addEventListener('change', () => {
+  const f = $('capturaInput').files[0]; if (!f) return;
+  if (servidor && !servidor.ia) { estadoRevisar('Leer capturas todavía no está activado. Mientras, subí fotos del producto abajo.'); return; }
+  revisarPublicacion({ url: $('linkProd').value.trim() || undefined, archivo: f });
+  $('capturaInput').value = '';
+});
+$('producto').addEventListener('click', (e) => { if (e.target.closest('#compararBtn')) compararPrecios(); });
+$('producto').addEventListener('click', (e) => { const a = e.target.closest('.oferta'); if (a) track('oferta_click', { tienda: a.dataset.tienda }); });
 $('fotosLink').addEventListener('click', (e) => {
   const b = e.target.closest('[data-url]'); if (!b) return;
   const i = fotos.findIndex((f) => f?.src === b.dataset.url);
@@ -657,9 +781,23 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 
 pintarFotos();
 pintarMisObjetos();
+const consultarServidorListo = st.modo === 'foto' ? consultarServidor() : Promise.resolve();
+// Llegó desde «Compartir» en otra app (Android con la app instalada): se revisa sola.
+if (st.modo === 'foto' && (q.get('link') || /^[A-Za-z0-9]{12}$/.test(q.get('compartido') || ''))) {
+  const linkCompartido = q.get('link') || undefined;
+  if (linkCompartido) $('linkProd').value = linkCompartido;
+  (async () => {
+    let archivo;
+    if (q.get('compartido')) {
+      try { const r = await fetch(new URL('compartido/' + q.get('compartido'), API)); if (r.ok) { const bl = await r.blob(); archivo = new File([bl], 'captura.jpg', { type: bl.type }); } } catch (e) { /* sigue con el link */ }
+    }
+    await consultarServidorListo;
+    track('compartido_desde_app', { con_link: !!linkCompartido, con_captura: !!archivo });
+    revisarPublicacion({ url: linkCompartido, archivo });
+  })();
+}
 if (objURL) { abriendo = objURL; if (st.cotas && medidasCompletas()) cotasGLB(st); }
 actualizar();
-if (st.modo === 'foto') consultarServidor();
 // Un link con ?obj= abre ese objeto; si no, se retoma el que se estaba creando.
 if (objURL) abrirObjeto(objURL, medidasCompletas() ? { l: st.l, p: st.p, h: st.h } : null);
 else if (st.modo === 'foto' && guardado('lo-veo-activo')) abrirObjeto(guardado('lo-veo-activo'));
