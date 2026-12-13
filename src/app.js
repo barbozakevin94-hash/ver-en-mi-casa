@@ -32,6 +32,7 @@ const TIENDA = Object.hasOwn(TIENDAS, q.get('tienda') || '') ? TIENDAS[q.get('ti
 if (TIENDA !== GENERICA) {
   document.documentElement.style.setProperty('--marca', TIENDA.color);
   document.documentElement.style.setProperty('--marca-claro', TIENDA.acento);
+  document.documentElement.style.setProperty('--miel', TIENDA.color);
   document.querySelector('meta[name=theme-color]').content = TIENDA.color;
   document.title = `${TIENDA.nombre} · Lo veo en mi casa`;
   $('marcaNombre').textContent = TIENDA.nombre;
@@ -825,7 +826,7 @@ async function glbIA() {
   return escribirGLB(glb);
 }
 
-// Sin objeto para mostrar, el visor muestra la sala de ejemplo (ver .vacia en index.html).
+// Sin objeto para mostrar, el visor muestra la escena de ejemplo con el cielo (ver .vacia en index.html).
 function visorVacio(si) { $('visor').classList.toggle('vacio', si); if (si) { $('barraAR').hidden = true; window.__cargarSala?.(); } }
 function vaciarVisor(texto) {
   ajusteInfo = null; pintarAjuste();
@@ -887,32 +888,29 @@ mv.addEventListener('ar-status', (e) => {
 });
 $('arBtn').addEventListener('click', () => { if (esIOS) track('ar_intento', { modo_ar: 'quick-look', obj: st.obj }); });
 
-// --- Sala de ejemplo: la persona elige qué objeto ver (fotos hechas con Higgsfield) y lo prueba en su casa ---
-// caja: dónde va el recorte del objeto (% de la sala); ancho: [y, x0, x1, x del número]; alto: [x, y0, y1, x e y del número, número a la derecha]
+// --- Escena de ejemplo (estilo «cielo»): el objeto flota sobre nubes con su nombre gigante detrás, y se prueba en tu casa ---
+// Todo en % del escenario cuadrado. caja: [x, y, ancho, alto] del recorte; palabra: el nombre gigante (fs: tamaño en % del ancho
+// del visor para que entre; py: dónde arranca); ety: altura de «A tamaño real»; ancho: [y, x0, x1]; alto: [x, y0, y1].
 const DEMO = {
-  sillon: { caja: [23.5, 42, 62.5, 30.64], px: [625, 306], ancho: [42.6, 25, 78.2, 51.6], alto: [80.5, 46.2, 67.2, 81.6, 56.7, 1], ext: 'M25 43.6V51M78.2 43.6V51M72 46.2H79.6M78.4 67.2H79.6', ret: [51.6, 65, 26, 2.6] },
-  mesa: { caja: [11.57, 37, 82.43, 43], px: [824, 430], ancho: [57.8, 21, 82.4, 51.7], alto: [84.8, 51.8, 77.1, 84.8, 64.5, 0], ext: 'M21 55.9V56.7M82.4 55.9V56.7M82.7 51.8H83.8M76.2 77.1H83.8', ret: [51.7, 73, 34, 4.5] },
-  rack: { caja: [27.14, 36.29, 47.86, 31.71], px: [479, 317], ancho: [68.6, 29, 71.3, 50.15], alto: [73.4, 54.7, 65.4, 74.4, 60.05, 1], ext: 'M29 66V67.6M71.3 66V67.6M71.6 54.7H72.5M71.6 65.4H72.5', ret: [50.15, 64.2, 22, 2.2] },
-  estante: { caja: [37.5, 23.07, 27.5, 45.5], px: [275, 455], ancho: [22.4, 38.8, 61, 49.9], alto: [63.6, 25.4, 64.9, 64.6, 45.15, 1], ext: 'M38.8 23.2V24.9M61 23.2V24.9M61.3 25.4H62.6M61.3 64.9H62.6', ret: [49.9, 64, 13, 1.5] },
+  sillon: { caja: [18, 51.2, 64, 25.55], px: [1072, 428], palabra: 'SILLÓN', fs: 27.6, py: 38.5, ety: 0.315, ancho: [80.5, 18.6, 81.4], alto: [83.6, 51.2, 76.75] },
+  rack: { caja: [25, 44.4, 50, 32.36], px: [856, 554], palabra: 'RACK', fs: 33.6, py: 30.5, ety: 0.3, ancho: [80.5, 25.6, 74.4], alto: [76.6, 63.8, 76.75] },
+  estante: { caja: [37.45, 32.75, 25.1, 44], px: [454, 796], palabra: 'ESTANTE', fs: 20.9, py: 37.5, ety: 0.285, ancho: [80.5, 37.8, 62.2], alto: [64.2, 32.75, 76.75] },
 };
 let demo = 'sillon';
 function pintarDemo() {
   const d = DEMO[demo], t = TIPOS[demo], e = $('escena');
-  const [ox, oy, ow, oh] = d.caja, [ay, ax0, ax1, apx] = d.ancho, [hx, hy0, hy1, hpx, hpy, der] = d.alto, [cx, cy, rx, ry] = d.ret;
-  e.style.cssText = `--ox:${ox}%;--oy:${oy}%;--ow:${ow}%;--oh:${oh}%`;
+  const [ox, oy, ow, oh] = d.caja, [ay, ax0, ax1] = d.ancho, [hx, hy0, hy1] = d.alto;
+  e.style.cssText = `--ox:${ox}%;--oy:${oy}%;--ow:${ow}%;--oh:${oh}%;--py:${d.py}%;--fs:${d.fs}`;
+  $('vacia').style.setProperty('--ety', d.ety);
+  $('palabra').textContent = d.palabra;
   $('trazoAncho').setAttribute('d', `M${ax0} ${ay}H${ax1}`);
   $('tickAncho').setAttribute('d', `M${ax0} ${ay - 1.1}V${ay + 1.1}M${ax1} ${ay - 1.1}V${ay + 1.1}`);
   $('trazoAlto').setAttribute('d', `M${hx} ${hy0}V${hy1}`);
   $('tickAlto').setAttribute('d', `M${hx - 1} ${hy0}H${hx + 1}M${hx - 1} ${hy1}H${hx + 1}`);
-  $('trazoExt').setAttribute('d', d.ext);
-  const escala = [1, 0.615, 0.092, 1];
-  e.querySelectorAll('.reticula ellipse, .pulso').forEach((el, i) => {
-    el.setAttribute('cx', cx); el.setAttribute('cy', cy);
-    el.setAttribute('rx', rx * escala[i]); el.setAttribute('ry', ry * (i === 2 ? 0.19 : escala[i]));
-  });
-  Object.assign($('pillAncho').style, { left: apx + '%', top: ay + '%' });
-  Object.assign($('pillAlto').style, { left: hpx + '%', top: hpy + '%' });
-  $('pillAlto').classList.toggle('der', !!der);
+  const base = +(oy + oh - 2).toFixed(2);
+  $('trazoExt').setAttribute('d', `M${+(hx - 3).toFixed(2)} ${hy0}H${+(hx - 0.8).toFixed(2)}M${ax0} ${base}V${+(ay - 1.4).toFixed(2)}M${ax1} ${base}V${+(ay - 1.4).toFixed(2)}`);
+  Object.assign($('pillAncho').style, { left: (ax0 + ax1) / 2 + '%', top: ay + '%' });
+  Object.assign($('pillAlto').style, { left: hx + '%', top: (hy0 + hy1) / 2 + '%' });
   $('pillAncho').textContent = `${fmt(t.l)} cm`;
   $('pillAlto').textContent = `${fmt(t.h)} cm`;
 }
@@ -924,7 +922,7 @@ async function elegirDemo(k) {
   $('demoNombre').textContent = t.nombre;
   $('demoMedidas').textContent = `${fmt(t.l)} × ${fmt(t.p)} × ${fmt(t.h)} cm`;
   e.classList.add('cambiando'); e.classList.remove('anima');
-  img.src = `img/escena-2/${k}.webp`; img.width = DEMO[k].px[0]; img.height = DEMO[k].px[1];
+  img.src = `img/cielo-1/${k}.webp`; img.width = DEMO[k].px[0]; img.height = DEMO[k].px[1];
   try { await img.decode(); } catch (er) { /* se ve igual cuando cargue */ }
   if (demo !== k) return;
   pintarDemo();
@@ -963,7 +961,7 @@ $('rapidos').addEventListener('click', (e) => {
 $('cierreBtn').addEventListener('click', () => { track('cierre_click'); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 // Las otras fotos se bajan sin apuro cuando la sala ya se vio (no en «ahorro de datos»).
 if ($('escena').dataset.cargada && !navigator.connection?.saveData) {
-  setTimeout(() => { for (const k of Object.keys(DEMO)) if (k !== demo) new Image().src = `img/escena-2/${k}.webp`; }, 4500);
+  setTimeout(() => { for (const k of Object.keys(DEMO)) if (k !== demo) new Image().src = `img/cielo-1/${k}.webp`; }, 4500);
 }
 
 // Botón fijo «Ver en mi casa» en el celular, cuando el visor quedó arriba y hay un objeto listo.
@@ -1008,6 +1006,9 @@ function revisarAR() {
 if (q.get('origen') === 'app') { try { window.posthog?.register({ abierta_desde: 'app' }); } catch (e) {} track('abre_app'); }
 const instalada = matchMedia('(display-mode: standalone), (display-mode: minimal-ui)').matches || navigator.standalone;
 $('vender').hidden = TIENDA !== GENERICA || !!instalada || !!objURL;
+// El menú lleva a esas secciones: si no están, se oculta. En las tiendas va su frase debajo de la marca.
+$('nav').hidden = $('vender').hidden;
+$('marcaSub').hidden = TIENDA === GENERICA;
 let pedidoInstalar = null;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault(); pedidoInstalar = e;
