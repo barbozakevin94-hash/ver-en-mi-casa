@@ -14,7 +14,13 @@ const ua = navigator.userAgent;
 const esIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const esAndroid = /Android/i.test(ua);
 const esMovil = esIOS || esAndroid;
-const enApp = /WhatsApp|FBAN|FBAV|Instagram|Line\/|; wv\)/i.test(ua) || (esIOS && !/Safari\//.test(ua));
+// Navegadores dentro de apps (WhatsApp, Instagram, Facebook, TikTok, Pinterest, LinkedIn, Snapchat, Line, WeChat, la app de Google…):
+// no abren la cámara 3D. En iPhone, además, cualquier vista web sin «Safari/» en el agente es de una app.
+const enApp = /WhatsApp|FBAN|FBAV|FB_IAB|FBIOS|FB4A|Instagram|Messenger|musical_ly|BytedanceWebview|TikTok|Snapchat|Pinterest|LinkedInApp|Line\/|MicroMessenger|GSA\/|Twitter|; wv\)/i.test(ua) || (esIOS && !/Safari\//.test(ua));
+// En iPhone, la cámara 3D (Quick Look) la abren Safari y Chrome; Firefox, Edge, Opera y otros no.
+const otroNavIOS = esIOS && !enApp && /FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|Ddg\/|YaBrowser/.test(ua);
+// En Android la cámara 3D (WebXR) anda seguro en Chrome; en otros navegadores depende del celular.
+const esChromeAndroid = esAndroid && /Chrome\/\d/.test(ua) && !/SamsungBrowser|EdgA|OPR\/|Firefox|UCBrowser|HuaweiBrowser|HeyTapBrowser|MiuiBrowser|XiaoMi|YaBrowser|Vivaldi|DuckDuckGo|; wv\)/i.test(ua);
 const API = new URL('api/', location.href.split('?')[0].split('#')[0].replace(/[^/]*$/, ''));
 const guardado = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const guardar = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
@@ -780,9 +786,18 @@ $('waBtn').addEventListener('click', () => {
   $('waBtn').href = `${destino}?text=${encodeURIComponent(mensajeWA())}`;
   track('click_whatsapp', { l: st.l, p: st.p, h: st.h, madera: st.modo === 'foto' ? null : st.madera, obj: st.obj });
 });
+async function copiarTexto(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* sigue con el método viejo */ }
+  try {
+    const ta = Object.assign(document.createElement('textarea'), { value: t, readOnly: true });
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch (e) { return false; }
+}
 $('copiarBtn').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(linkActual()); aviso('Link copiado'); track('link_copiado'); }
-  catch (e) { aviso('No se pudo copiar: mantené apretada la barra de direcciones'); }
+  if (await copiarTexto(linkActual())) { aviso('Link copiado'); track('link_copiado'); }
+  else aviso('No se pudo copiar: mantené apretada la barra de direcciones');
 });
 function aviso(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(aviso.t); aviso.t = setTimeout(() => el.classList.remove('on'), 2200); }
 
@@ -794,7 +809,7 @@ let urlModelo = null, pendiente = 0;
 // si se pide el mismo, no se vuelve a armar ni a cargar (no se corta la cámara).
 let claveCargada = '', precargado = false, camaraPedida = 0, nPrecarga = 0;
 const claveMueble = (s) => JSON.stringify([s.tipo, s.l, s.p, s.h, s.madera, s.hierro, s.cotas]);
-const puedeCamara = esMovil && !enApp;
+const puedeCamara = esMovil && !enApp && !otroNavIOS;
 
 // El objeto creado con IA se lleva a tus medidas. Si sus proporciones difieren más de 10 %
 // de las tuyas, por defecto se mantiene la forma (escala pareja según tu medida más grande)
@@ -897,9 +912,15 @@ function alCargar() {
   pintarBarra();
 }
 mv.addEventListener('load', () => {
-  if (precargado && mv.src === urlModelo) return; // armado de antemano: el cielo sigue a la vista
+  if (precargado && mv.src === urlModelo) { setTimeout(revisarCamaraCielo, 900); return; } // armado de antemano: el cielo sigue a la vista
   alCargar(); abrirCamaraPedida();
 });
+// Con el mueble ya armado se sabe si este celular abre la cámara 3D: si no, el botón vuelve a «Probarlo en mi casa» y aparece el aviso.
+function revisarCamaraCielo() {
+  if (!precargado || mv.canActivateAR) return;
+  $('demoProbar').classList.remove('camara'); $('demoProbar').textContent = 'Probarlo en mi casa';
+  revisarAR();
+}
 // Abre la cámara (WebXR en Android, Quick Look en iPhone). Tiene que ser dentro del toque de la persona.
 function abrirCamara(desde) {
   if (!puedeCamara || !mv.canActivateAR || !urlModelo) return false;
@@ -997,7 +1018,9 @@ function probarTipo(tipo, desde) {
   track('probar_rapido', { objeto: tipo, desde });
   // En el celular, la cámara se abre en este mismo toque (o apenas el mueble esté armado).
   if (listo && abrirCamara(desde)) return;
-  if (puedeCamara) camaraPedida = performance.now();
+  if (listo && puedeCamara && !mv.canActivateAR) revisarAR(); // ya se sabe que acá no se abre la cámara 3D
+  if (puedeCamara && !salidaMotivo) camaraPedida = performance.now();
+  if (esMovil && sinCamara()) { aviso('Así lo ves en 3D. Para la cámara, abrilo en ' + (esIOS ? 'Safari' : 'Chrome')); return; }
   if (desde !== 'sala') window.scrollTo({ top: 0, behavior: 'smooth' });
   aviso(puedeCamara ? 'Abriendo la cámara…' : 'Tocá «Ver en mi casa» para abrir la cámara');
 }
@@ -1012,7 +1035,7 @@ $('rapidos').addEventListener('click', (e) => {
   Object.assign(st, { tipo: 'caja', l: Number(b.dataset.l), p: Number(b.dataset.p), h: Number(b.dataset.h) });
   st.etiqueta = b.dataset.caja;
   revelarProximo = true; actualizar();
-  if (puedeCamara) camaraPedida = performance.now();
+  if (puedeCamara && !salidaMotivo) camaraPedida = performance.now();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   aviso(puedeCamara ? 'Abriendo la cámara…' : 'Cambiá las medidas por las tuyas y tocá «Ver en mi casa»');
   track('probar_rapido', { objeto: b.dataset.caja, desde: 'lista' });
@@ -1040,29 +1063,64 @@ mv.addEventListener('load', pintarBarra);
 $('barraBtn').addEventListener('click', () => {
   if ($('visor').classList.contains('vacio')) { probarTipo(demo, 'barra'); return; }
   track('barra_ar', { puede_ar: !!mv.canActivateAR });
-  if (mv.canActivateAR) mv.activateAR(); else window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (mv.canActivateAR) mv.activateAR(); else if (!sinCamara()) window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
 function revisarAR() {
-  const av = $('avisoNav');
   if (!esMovil) {
     $('bloqueQR').hidden = false;
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
-    s.onload = () => { qr = new QRCode($('qr'), { text: linkActual(), width: 112, height: 112 }); };
-    document.head.appendChild(s);
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    sc.onload = () => { qr = new QRCode($('qr'), { text: linkActual(), width: 112, height: 112 }); };
+    document.head.appendChild(sc);
     return;
   }
   if (mv.canActivateAR) return;
-  const intent = `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end`;
-  av.hidden = false;
-  av.innerHTML = esAndroid && enApp
-    ? `<p><b>Para usar la cámara, abrilo en Chrome.</b> El navegador de esta app no deja abrirla.</p><div class="fila"><a class="btn" href="${intent}">Abrir en Chrome</a><button class="btn" id="copiar2">Copiar link</button></div>`
-    : esIOS && enApp
-      ? `<p><b>Para usar la cámara, abrilo en Safari:</b> tocá el botón de compartir o los tres puntos y elegí «Abrir en Safari».</p><div class="fila"><button class="btn" id="copiar2">Copiar link</button></div>`
-      : `<p>Este celular no tiene realidad aumentada. Podés girarlo en 3D y ver sus medidas igual.</p>`;
-  $('copiar2')?.addEventListener('click', () => $('copiarBtn').click());
-  track('ar_no_disponible', { enApp });
+  mostrarSalida(enApp ? 'app' : otroNavIOS ? 'navegador' : esAndroid && !esChromeAndroid ? 'navegador' : 'sin_ra');
+  track('ar_no_disponible', { enApp, motivo: salidaMotivo });
+}
+
+// Cuando este navegador no puede abrir la cámara: un aviso arriba con un botón para pasar a Safari o Chrome.
+let salidaMotivo = '';
+const linkAfuera = () => new URL(linkActual(), location.href).href;
+function mostrarSalida(motivo) {
+  if (salidaMotivo === motivo) return;
+  salidaMotivo = motivo;
+  const el = $('salida');
+  const nav = esIOS ? 'Safari' : 'Chrome';
+  let html;
+  if (motivo === 'sin_ra') {
+    html = esIOS
+      ? `<b>Este iPhone no abre la cámara 3D.</b><span>Hace falta un iPhone 6s o más nuevo. Igual lo podés ver en 3D, con sus medidas, y girarlo con el dedo.</span>`
+      : `<b>Tu celular todavía no tiene activada la realidad aumentada.</b><span>Si es compatible, instalá «Servicios de Google Play para RA» y volvé a abrir el link. Igual lo podés ver en 3D con sus medidas.</span><div class="fila"><a class="btn" href="https://play.google.com/store/apps/details?id=com.google.ar.core" target="_blank" rel="noopener">Instalar desde Google Play</a></div>`;
+  } else {
+    const titulo = motivo === 'app' ? `Para verlo con la cámara, abrilo en ${nav}.` : `Este navegador no abre la cámara 3D. Abrilo en ${nav}.`;
+    const ayuda = motivo !== 'app' ? 'Si no se abre, copiá el link y pegalo en ' + nav + '.'
+      : esIOS ? 'Si no se abre, tocá ··· o el ícono de compartir y elegí «Abrir en Safari» o «Abrir en el navegador».'
+        : 'Si no se abre, tocá ⋮ y elegí «Abrir en Chrome» o «Abrir en el navegador».';
+    html = `<b>${titulo}</b><div class="fila"><a class="btn" id="salidaAbrir" href="#">Abrir en ${nav}</a><button class="btn sec" type="button" id="salidaCopiar">Copiar link</button></div><small>${ayuda}</small>`;
+  }
+  el.innerHTML = html; el.hidden = false;
+  $('salidaAbrir')?.addEventListener('click', (e) => {
+    const u = linkAfuera();
+    // iPhone: «x-safari-https://» abre Safari desde muchas apps (algunas, como Instagram, lo bloquean).
+    // Android: un «intent» a Chrome; si no está Chrome, abre el navegador del celular.
+    e.currentTarget.href = esIOS ? 'x-safari-' + u
+      : `intent://${u.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u)};end`;
+    track('salida_navegador', { motivo });
+  });
+  $('salidaCopiar')?.addEventListener('click', async () => {
+    aviso(await copiarTexto(linkAfuera()) ? `Link copiado: pegalo en ${nav}` : 'No se pudo copiar: mantené apretado el link para copiarlo');
+  });
+}
+// En una app o un navegador que seguro no abre la cámara, se avisa de entrada (no hace falta esperar al 3D).
+if (esMovil && (enApp || otroNavIOS)) mostrarSalida(enApp ? 'app' : 'navegador');
+// Si alguien toca un botón de cámara donde no se puede, se lo lleva al aviso.
+function sinCamara() {
+  if (!salidaMotivo) return false;
+  $('salida').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('salida').classList.remove('resalta'); void $('salida').offsetWidth; $('salida').classList.add('resalta');
+  return true;
 }
 
 // App instalable: Android muestra el botón; iPhone, cómo agregarla a inicio.

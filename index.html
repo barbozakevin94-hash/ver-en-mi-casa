@@ -19,14 +19,19 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icono-180.png">
 <meta name="apple-mobile-web-app-title" content="Lo veo">
-<script type="importmap">
-{"imports":{"three":"./vendor/three-0.183.2/three.module.min.js"}}
+<script>
+// Compatibilidad con celulares de hace algunos años (iOS 15, Chrome viejo): lo poco que la app usa y no tienen.
+(function () {
+  if (!Object.hasOwn) Object.hasOwn = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  if (!window.structuredClone) window.structuredClone = function (v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); };
+  if (!Array.prototype.at) Object.defineProperty(Array.prototype, 'at', { configurable: true, writable: true, value: function (i) { i = Math.trunc(i) || 0; if (i < 0) i += this.length; return this[i]; } });
+})();
 </script>
 <!-- Todo se sirve desde este dominio (sin conectarse a otros servidores) y se baja en paralelo. -->
 <link rel="preload" href="vendor/fuentes-1/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="vendor/three-0.183.2/three.core.min.js">
 <link rel="modulepreload" href="vendor/three-0.183.2/three.module.min.js">
-<link rel="modulepreload" href="vendor/model-viewer-4.4.0/model-viewer-module.min.js">
+<link rel="modulepreload" href="vendor/model-viewer-4.4.0-r2/model-viewer-module.min.js">
 <link rel="modulepreload" href="app.min.js">
 <script>
 // Si el link trae un objeto creado con fotos, se empieza a bajar ya, antes que el resto de la app.
@@ -49,9 +54,10 @@
    PICTURE: el visor como una tarjeta redondeada: cielo, palabra gigante, el objeto con sus cotas y nubes adelante.
    COLOUR y TYPE: blanco aireado, tinta casi negra, rosa algodón y azul cielo; todo en Inter (títulos en 800, apretados).
    LAYOUT: visor arriba, controles en una columna; en pantallas anchas, lado a lado. Botones píldora negros. */
-:root{color-scheme:light dark;--bg:light-dark(#f4f6fa,#0b0f17);--card:light-dark(#ffffff,#141a25);--ink:light-dark(#0f1115,#eef2f8);--soft:light-dark(#5c6573,#9ba6b7);--line:light-dark(#e3e8f0,#253045);--marca:light-dark(#0f1115,#f06aaa);--marca-claro:#ff9fcd;--verde:light-dark(var(--marca),var(--marca-claro));--verde-fondo:var(--marca);--miel:#ec5fa3;--rosa:#f7a8cf;--cielo:#3590e3;--titulo:800 1em/1 Inter,system-ui,sans-serif}
+:root{color-scheme:light dark;--bg:#f4f6fa;--card:#fff;--ink:#0f1115;--soft:#5c6573;--line:#e3e8f0;--marca:#0f1115;--marca-claro:#ff9fcd;--verde:var(--marca);--verde-fondo:var(--marca);--sobre-marca:#fff;--miel:#ec5fa3;--rosa:#f7a8cf;--cielo:#3590e3;--pill-bg:rgba(255,255,255,.75);--pill-borde:rgba(255,255,255,.9);--error:#a3261b;--hover-borde:#c9d1dc;--aviso-bg:#fff4dc;--aviso-borde:#ecd49b}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0f17;--card:#141a25;--ink:#eef2f8;--soft:#9ba6b7;--line:#253045;--marca:#f06aaa;--verde:var(--marca-claro);--sobre-marca:#0f1115;--pill-bg:rgba(20,26,37,.8);--pill-borde:#253045;--error:#ff8f80;--hover-borde:#3a4760;--aviso-bg:#2d2616;--aviso-borde:#5b4a22}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip}
 h1,h2{font-family:Inter,system-ui,sans-serif;font-weight:800;letter-spacing:-.035em;line-height:1.02;margin:0;text-wrap:balance}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -88,7 +94,7 @@ posthog.register({ app: 'lo-veo-en-mi-casa' });
 .nav{display:flex;align-items:center;gap:26px;font-size:13px;font-weight:600;letter-spacing:.01em}
 .nav a{color:var(--ink);text-decoration:none;opacity:.78}
 .nav a:hover{opacity:1}
-.nav .pildora{opacity:1;display:inline-flex;align-items:center;min-height:38px;padding:0 18px;border-radius:999px;background:var(--verde-fondo);color:light-dark(#fff,#0f1115)}
+.nav .pildora{opacity:1;display:inline-flex;align-items:center;min-height:38px;padding:0 18px;border-radius:999px;background:var(--verde-fondo);color:var(--sobre-marca)}
 @media(max-width:899px){.nav .link{display:none}}
 @media(max-width:520px){.top small{display:none}}
 </style>
@@ -105,6 +111,20 @@ posthog.register({ app: 'lo-veo-en-mi-casa' });
   </nav>
   <small id="marcaSub" hidden>Probalo a tamaño real antes de comprarlo</small>
 </header>
+<style>
+/* Aviso para pasar a Safari o Chrome cuando este navegador no abre la cámara (apps como WhatsApp o Instagram, etc.) */
+.salida{display:grid;gap:10px;margin:0 10px 12px;padding:14px 16px;border-radius:22px;background:#0f1115;color:#fff;font-size:14px;line-height:1.4}
+.salida b{font-size:15.5px;letter-spacing:-.01em}
+.salida span{opacity:.85}
+.salida .fila{display:flex;flex-wrap:wrap;gap:8px}
+.salida .btn{min-height:44px;padding:8px 18px;font-size:14.5px;background:#fff;color:#0f1115;border:0}
+.salida .btn.sec{background:rgba(255,255,255,.14);color:#fff}
+.salida small{opacity:.72;font-size:12.5px}
+.salida.resalta{animation:resalta .9s ease-out}
+@keyframes resalta{0%{box-shadow:0 0 0 0 rgba(236,95,163,.9)}100%{box-shadow:0 0 0 14px rgba(236,95,163,0)}}
+@media(min-width:900px){.salida{max-width:1240px;margin:0 auto 12px}}
+</style>
+<div class="salida" id="salida" role="region" aria-label="Abrir en otro navegador" aria-live="polite" hidden></div>
 
 <style>
 .app{display:grid;grid-template-columns:minmax(0,1fr);max-width:1240px;margin:0 auto}
@@ -120,19 +140,19 @@ model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:tr
    Escenario cuadrado apoyado abajo y centrado (como object-fit:cover): todo va en % del escenario.
    Capas: cielo (fondo) → palabra → sombra → objeto → nubes de adelante → cotas. */
 .vacia{display:none}
-.visor.vacio .vacia{display:block;position:absolute;left:0;right:0;top:0;height:var(--alto-visor);overflow:hidden;container-type:size;z-index:1;background:linear-gradient(180deg,#1b72cf,#5aa9ec 60%,#f3bcd8)}
+.visor.vacio .vacia{display:block;position:absolute;left:0;right:0;top:0;height:var(--alto-visor);overflow:hidden;z-index:1;background:linear-gradient(180deg,#1b72cf,#5aa9ec 60%,#f3bcd8)}
 .visor.vacio model-viewer{visibility:hidden}
 .visor.vacio .leyenda,.visor.vacio .ficha,.visor.vacio .cautela,.visor.vacio .cargando{display:none}
-.escena{position:absolute;left:0;top:0;width:100%;aspect-ratio:1;opacity:0}
-/* En el celular (visor alto) el escenario no llega arriba: así el objeto y sus cotas entran a lo ancho. El cielo sí cubre todo. */
-@supports (width:1cqw){.escena{--lado:max(100cqw,86cqh);width:var(--lado);left:calc((100cqw - var(--lado))/2);top:calc(100cqh - var(--lado))}}
+/* Medidas del visor en px (--vw, --vh, --lado), puestas por el script de la escena: funciona en cualquier navegador,
+   sin «container queries». En el celular (visor alto) el escenario no llega arriba: así el objeto y sus cotas entran a lo ancho. */
+.escena{position:absolute;left:calc((var(--vw,100%) - var(--lado,100%)) / 2);top:calc(var(--vh,0px) - var(--lado,0px));width:var(--lado,100%);height:var(--lado,auto);opacity:0}
 .escena.lista{opacity:1;transition:opacity .4s ease-out}
 .escena img{position:absolute;display:block;max-width:none}
 .fondo{position:absolute;display:block;max-width:none;left:0;bottom:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%;opacity:0;transition:opacity .4s ease-out}
 .vacia:has(.escena.lista) .fondo,.vacia.sinhas .fondo{opacity:1}
 .frente{left:0;bottom:0;width:100%;height:auto;pointer-events:none}
-.palabra{position:absolute;left:50%;top:var(--py,35%);transform:translate(-50%,0);margin:0;white-space:nowrap;font:900 min(calc(var(--fs,27.6) * 1cqw),30cqh)/1 Inter,system-ui,sans-serif;letter-spacing:-.045em;color:rgba(255,255,255,.5);background:linear-gradient(180deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.55) 55%,rgba(255,255,255,.28) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 .6px rgba(255,255,255,.8)) drop-shadow(0 6px 18px rgba(20,60,120,.18));user-select:none}
-.etiqueta{position:absolute;z-index:2;right:max(18px,6cqw);top:calc(100cqh - max(100cqw,86cqh) * (1 - var(--ety,.315)));margin:0;color:#fff;font:600 10.5px/1 Inter,system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:.92;text-shadow:0 1px 8px rgba(20,60,120,.35)}
+.palabra{position:absolute;left:50%;top:var(--py,35%);transform:translate(-50%,0);margin:0;white-space:nowrap;font:900 min(calc(var(--fs,27.6) * var(--vw,100vw) / 100),calc(var(--vh,60vh) * .3))/1 Inter,system-ui,sans-serif;letter-spacing:-.045em;color:rgba(255,255,255,.5);background:linear-gradient(180deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.55) 55%,rgba(255,255,255,.28) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 .6px rgba(255,255,255,.8)) drop-shadow(0 6px 18px rgba(20,60,120,.18));user-select:none}
+.etiqueta{position:absolute;z-index:2;right:max(18px,calc(var(--vw,100vw) * .06));top:calc(var(--vh,0px) - var(--lado,0px) * (1 - var(--ety,.315)));margin:0;color:#fff;font:600 10.5px/1 Inter,system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:.92;text-shadow:0 1px 8px rgba(20,60,120,.35)}
 .objeto{left:var(--ox);top:var(--oy);width:var(--ow);height:var(--oh);filter:drop-shadow(0 14px 18px rgba(120,40,110,.22)) brightness(1.05) saturate(1.04)}
 .sombra{position:absolute;left:calc(var(--ox) + var(--ow) * .08);width:calc(var(--ow) * .84);top:calc(var(--oy) + var(--oh) - 2.2%);height:5%;border-radius:50%;background:radial-gradient(closest-side,rgba(150,55,125,.42),rgba(150,55,125,0));pointer-events:none}
 .flota{position:absolute;inset:0}
@@ -174,7 +194,7 @@ model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:tr
 .ar-btn{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:14px 22px;background:var(--verde-fondo);color:#fff;font-weight:700;font-size:16px;box-shadow:0 10px 26px rgba(15,17,21,.35);white-space:nowrap}
 @media(prefers-color-scheme:dark){.ar-btn{color:#0f1115}}
 .leyenda{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;pointer-events:none}
-.pill{white-space:nowrap;background:light-dark(rgba(255,255,255,.75),rgba(20,26,37,.8));-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid light-dark(rgba(255,255,255,.9),var(--line));border-radius:999px;padding:5px 12px;font-size:12.5px;color:var(--soft)}
+.pill{white-space:nowrap;background:var(--pill-bg);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--pill-borde);border-radius:999px;padding:5px 12px;font-size:12.5px;color:var(--soft)}
 .pill b{color:var(--ink);font-weight:700}
 .ficha{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:16px 18px 0;background:var(--card);border-top:1px solid var(--line);font:800 clamp(26px,4vw,34px)/1.1 Inter,system-ui,sans-serif;letter-spacing:-.035em}
 .ficha small{font:700 14px/1.3 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--miel);flex-basis:100%}
@@ -227,8 +247,19 @@ model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:tr
   <script>
   // Sin un objeto en el link, el visor arranca con el cielo; la animación empieza cuando el fondo, el objeto y las nubes están listos.
   // Las fotos se piden solo si se van a ver, y antes que las librerías 3D: la escena aparece mientras carga el resto.
+  (function () {
+    var v = document.getElementById('vacia');
+    function medir() {
+      var w = v.clientWidth, h = v.clientHeight; if (!w || !h) return;
+      v.style.setProperty('--vw', w + 'px'); v.style.setProperty('--vh', h + 'px'); v.style.setProperty('--lado', Math.max(w, h * 0.86) + 'px');
+    }
+    window.__medirSala = medir;
+    if (window.ResizeObserver) new ResizeObserver(medir).observe(v);
+    else { window.addEventListener('resize', medir); window.addEventListener('orientationchange', medir); }
+  })();
   window.__cargarSala = function () {
     var e = document.getElementById('escena'), imgs = document.getElementById('vacia').getElementsByTagName('img'), n = 0;
+    window.__medirSala();
     if (e.dataset.cargada) return; e.dataset.cargada = '1';
     if (!(window.CSS && CSS.supports && CSS.supports('selector(:has(a))'))) document.getElementById('vacia').classList.add('sinhas');
     function ok() { if (++n === imgs.length) e.classList.add('lista', 'anima'); }
@@ -264,8 +295,8 @@ model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:tr
 .campo:focus-within{outline:3px solid var(--miel);outline-offset:1px}
 .campo span{padding-right:12px;color:var(--soft);font-size:14px}
 .ayuda{font-size:13px;color:var(--soft);margin:8px 0 0}
-.error{font-size:14px;color:light-dark(#a3261b,#ff8f80);margin:8px 0 0;font-weight:500}
-.campo.mal{border-color:light-dark(#a3261b,#ff8f80)}
+.error{font-size:14px;color:var(--error);margin:8px 0 0;font-weight:500}
+.campo.mal{border-color:var(--error)}
 .fila{display:flex;flex-wrap:wrap;gap:10px}
 .madera{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px 6px 6px;min-height:44px}
 .madera i{width:30px;height:30px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
@@ -279,7 +310,7 @@ model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:tr
 .modos .ico{grid-row:span 2;width:24px;height:24px;fill:none;stroke:var(--verde);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
 .modos .ico .brillo{fill:var(--miel);stroke:none}
 .modos button[aria-pressed=true] .ico{stroke:var(--rosa)}
-.modos button:not([aria-pressed=true]):hover{border-color:light-dark(#cdbda6,#5a4f43)}
+.modos button:not([aria-pressed=true]):hover{border-color:var(--hover-borde)}
 .modos b{font-size:16px;letter-spacing:-.02em}
 .modos small{font-size:12.5px;color:var(--soft);line-height:1.35}
 .modos button[aria-pressed=true]{background:var(--verde-fondo);border-color:var(--verde-fondo);color:#fff;box-shadow:0 12px 28px -12px rgba(15,17,21,.45)}
@@ -510,7 +541,7 @@ model-viewer[ar-status="session-started"] .cajonAR:not([hidden]),model-viewer[ar
 .acciones{display:grid;gap:10px}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;min-height:52px;padding:12px 18px;font-weight:600;font-size:16px;border:1px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink)}
 .btn.wa{background:#1f8f55;border-color:#1f8f55;color:#fff}
-.aviso{border-radius:14px;padding:14px 16px;background:light-dark(#fff4dc,#2d2616);border:1px solid light-dark(#ecd49b,#5b4a22);font-size:14px}
+.aviso{border-radius:14px;padding:14px 16px;background:var(--aviso-bg);border:1px solid var(--aviso-borde);font-size:14px}
 .aviso p{margin:0 0 8px}
 .aviso .fila .btn{min-height:44px;font-size:14px;padding:8px 14px}
 .qr{display:flex;gap:16px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--card)}
@@ -526,7 +557,6 @@ footer{padding:20px max(4vw,16px) 36px;color:var(--soft);font-size:13px;text-ali
 .instalar b{display:block;color:var(--ink);font-size:15px}
 .instalar .btn{min-height:44px;font-size:15px;padding:8px 16px;background:var(--verde-fondo);border-color:var(--verde-fondo);color:#fff}
 </style>
-  <div class="aviso" id="avisoNav" hidden></div>
   <div class="qr" id="bloqueQR" hidden>
     <div id="qr"></div>
     <p><b>Abrilo en tu celular</b>Escaneá el código con la cámara del celular para verlo en tu casa con estas medidas.</p>
@@ -667,7 +697,7 @@ footer{padding:20px max(4vw,16px) 36px;color:var(--soft);font-size:13px;text-ali
 <footer><span id="pie">Lo veo en mi casa</span>. El modelo respeta tus medidas; la forma y la terminación son de referencia.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script type="module" src="vendor/model-viewer-4.4.0/model-viewer-module.min.js"></script>
+<script type="module" src="vendor/model-viewer-4.4.0-r2/model-viewer-module.min.js"></script>
 <script type="module" src="app.min.js"></script>
 </body>
 </html>

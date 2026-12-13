@@ -25,5 +25,21 @@
     "BUSCAR_POR_DISPOSITIVO_DIA": "10",
     "IA_TOPE_GLOBAL_DIA": "300"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Vistas previas: cada rama que se sube a GitHub (que no sea main) arma su propio link de prueba en workers.dev,
+  // sin tocar la app publicada. Mismos cupos que la app real. Sin el espacio KV ni las claves de producción:
+  // en la vista previa andan la página, el 3D y la cámara; crear objetos con fotos y la IA quedan apagados.
+  "previews": {
+    "vars": {
+      "GRATIS_POR_DISPOSITIVO": "1",
+      "GRATIS_POR_IP_DIA": "3",
+      "TOPE_GLOBAL_DIA": "15",
+      "MESHY_BASE": "https://api.meshy.ai",
+      "MODELO_IA": "claude-haiku-5-5",
+      "REVISAR_POR_DISPOSITIVO_DIA": "20",
+      "COMPARAR_POR_DISPOSITIVO_DIA": "5",
+      "BUSCAR_POR_DISPOSITIVO_DIA": "10",
+      "IA_TOPE_GLOBAL_DIA": "300"
+    }
+  }
 }

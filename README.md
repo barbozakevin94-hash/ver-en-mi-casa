@@ -52,6 +52,18 @@ Eventos nuevos: `modo`, `foto_agregada`, `link_fotos`, `objeto_pedido`, `objeto_
 | `POST /api/opinion/:id` | «se parece / no» |
 | `POST /api/link` | fotos de la página de un producto |
 
+## En qué celulares anda
+
+- **Mínimo**: iPhone con iOS 15 o más (Safari o Chrome), Android con Chrome 89 o más, y cualquier navegador de compu actual. Por debajo de eso three.js no tiene WebGL 2.
+- **Sin funciones nuevas que rompan celulares de hace unos años**: no se usa el mapa de importación (`importmap`, Safari 16.4): `build.mjs` le pone a model-viewer la ruta de three.js (`vendor/model-viewer-4.4.0-r2/`). Los colores no usan `light-dark()` (Safari 17.5, Chrome 123): el modo oscuro va con `@media (prefers-color-scheme: dark)`. El cielo se acomoda con medidas en px que pone su script (sin «container queries»). `index.html` trae lo poco que falta en iOS 15.0–15.3 (`Object.hasOwn`, `structuredClone`, `Array.at`).
+- **Cámara 3D**: iPhone con Safari o Chrome (Quick Look); Android con Chrome y realidad aumentada de Google (WebXR). En la compu, el 3D y un QR para abrirlo en el celular.
+- **Dentro de apps** (WhatsApp, Instagram, Facebook, TikTok, Pinterest, LinkedIn, Snapchat, Line, WeChat, la app de Google) **o en navegadores que no abren la cámara** (Firefox, Edge u Opera en iPhone; Samsung Internet o el de Huawei si no tienen WebXR): arriba aparece un aviso con «Abrir en Safari» (`x-safari-https://`, algunas apps como Instagram lo bloquean) o «Abrir en Chrome» (intent; si no hay Chrome, abre el navegador del celular), «Copiar link» y cómo hacerlo a mano. El botón del cielo pasa a «Probarlo en mi casa» y muestra el mueble en 3D. Android con Chrome pero sin realidad aumentada: lleva a instalar «Servicios de Google Play para RA». Evento: `salida_navegador`.
+- Pruebas: `pruebas/prueba-navegadores.mjs` (Safari y Chrome como iPhone, iPad, Android, apps y celulares viejos).
+
+## Vistas previas (link de prueba por rama)
+
+Cada rama que se sube a GitHub, salvo `main`, arma en Cloudflare su propio link de prueba en workers.dev (bloque `previews` de `wrangler.jsonc`), sin tocar la app publicada. Ahí andan la página, el 3D y la cámara. Crear objetos con fotos y la IA no andan, porque la vista previa no tiene el espacio KV ni las claves de producción. El link aparece en el resultado de «Workers Builds» del commit en GitHub.
+
 ## Velocidad en el celular
 
 - **Todo desde el propio dominio**: three.js y model-viewer minificados y las fuentes están en `vendor/` (con la versión en la ruta y caché de un año, ver `_headers`). No se conecta a otros servidores para abrir.

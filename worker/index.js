@@ -572,7 +572,12 @@ async function revisar(req, env) {
   return json(resultado);
 }
 
+// Dólar → pesos, redondeado a 2 decimales: así el valor que se muestra y las cuentas de los precios coinciden.
 async function cotizacion(env) {
+  const v = await cotizacionCruda(env);
+  return Math.round(v * 100) / 100;
+}
+async function cotizacionCruda(env) {
   const g = Number(await env.DATOS.get('fx:usd-uyu'));
   if (g > 10) return g;
   try {
