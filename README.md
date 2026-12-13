@@ -62,7 +62,7 @@ Eventos nuevos: `modo`, `foto_agregada`, `link_fotos`, `objeto_pedido`, `objeto_
 
 ## Vistas previas (link de prueba por rama)
 
-Cada rama que se sube a GitHub, salvo `main`, arma en Cloudflare su propio link de prueba en workers.dev (bloque `previews` de `wrangler.jsonc`), sin tocar la app publicada. Ahí andan la página, el 3D y la cámara. Crear objetos con fotos y la IA no andan, porque la vista previa no tiene el espacio KV ni las claves de producción. El link aparece en el resultado de «Workers Builds» del commit en GitHub.
+Cada rama que se sube a GitHub, salvo `main`, arma en Cloudflare su propio link de prueba en workers.dev (bloque `previews` de `wrangler.jsonc`), sin tocar la app publicada. Ahí andan la página, el 3D y la cámara. Crear objetos con fotos y la IA no andan, porque la vista previa no tiene el espacio KV ni las claves de producción: el servidor lo detecta y responde que están apagados (`vista_previa: true` en `/api/estado`), en lugar de fallar. El link aparece en el resultado de «Workers Builds» del commit en GitHub.
 
 ## Velocidad en el celular
 

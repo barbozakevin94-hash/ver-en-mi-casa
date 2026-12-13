@@ -828,6 +828,14 @@ async function compartido(env, id) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    // Link de prueba de una rama (vista previa): no tiene el espacio KV ni las claves. La página, el 3D y la cámara andan;
+    // el servidor responde que crear objetos y la IA están apagados (en lugar de fallar con un error).
+    if (!env.DATOS) {
+      if (req.method === 'POST' && url.pathname === '/compartir') return Response.redirect(new URL('/', url).href, 303);
+      if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+      if (req.method === 'GET' && url.pathname === '/api/estado') return json({ motor: false, ia: false, cotizacion: num(env.TIPO_CAMBIO, 40), gratis_restantes: 0, hay_lugar_hoy: false, vista_previa: true });
+      return error(503, 'vista_previa', 'En el link de prueba no se pueden crear objetos ni usar la IA. Probalo en la app publicada.');
+    }
     if (req.method === 'POST' && url.pathname === '/compartir') return compartir(req, env);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     const [, , ruta, id = ''] = url.pathname.split('/');
