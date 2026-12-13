@@ -789,6 +789,12 @@ function aviso(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 // Modelo 3D
 const exportador = new GLTFExporter();
 let urlModelo = null, pendiente = 0;
+// Cámara de una: en el celular, el mueble que se ve en el cielo se arma de antemano (oculto), así
+// «Ver en mi casa» abre la cámara en el mismo toque. claveCargada dice qué mueble tiene el visor;
+// si se pide el mismo, no se vuelve a armar ni a cargar (no se corta la cámara).
+let claveCargada = '', precargado = false, camaraPedida = 0, nPrecarga = 0;
+const claveMueble = (s) => JSON.stringify([s.tipo, s.l, s.p, s.h, s.madera, s.hierro, s.cotas]);
+const puedeCamara = esMovil && !enApp;
 
 // El objeto creado con IA se lleva a tus medidas. Si sus proporciones difieren más de 10 %
 // de las tuyas, por defecto se mantiene la forma (escala pareja según tu medida más grande)
@@ -827,16 +833,20 @@ async function glbIA() {
 }
 
 // Sin objeto para mostrar, el visor muestra la escena de ejemplo con el cielo (ver .vacia en index.html).
-function visorVacio(si) { $('visor').classList.toggle('vacio', si); if (si) { $('barraAR').hidden = true; window.__cargarSala?.(); } }
+function visorVacio(si) {
+  $('visor').classList.toggle('vacio', si);
+  if (si) { $('barraAR').hidden = true; window.__cargarSala?.(); clearTimeout(visorVacio.t); visorVacio.t = setTimeout(precargarDemo, 600); }
+}
 function vaciarVisor(texto) {
   ajusteInfo = null; pintarAjuste();
-  mv.removeAttribute('src'); urlModelo = null; visorVacio(true);
+  if (!precargado) { mv.removeAttribute('src'); urlModelo = null; claveCargada = ''; }
+  visorVacio(true);
   $('cargando').hidden = false; $('cargando').textContent = texto;
   $('arBtn').lastChild.textContent = ' Ver en mi casa';
 }
 async function generar() {
-  const n = ++pendiente;
-  let glb;
+  const n = ++pendiente; nPrecarga++; // lo que se esté armando de antemano ya no sirve
+  let glb, claveNueva = '';
   if (st.modo === 'buscar') {
     if (opcionSel < 0) { vaciarVisor('Buscá lo que querés y tocá «Probar en mi casa» en una opción.'); pintarFicha(); return; }
     if (!medidasCompletas()) { vaciarVisor('Poné las medidas de esta opción para verla a tamaño real.'); pintarFicha(); return; }
@@ -856,9 +866,13 @@ async function generar() {
     else { ajusteInfo = null; glb = await exportador.parseAsync(armarModelo(THREE, { tipo: 'caja', l: st.l, p: st.p, h: st.h }, { cotas: st.cotas }).escena, { binary: true }); }
     pintarFicha(); pintarAjuste();
   } else {
+    claveNueva = foto ? '' : claveMueble(st);
+    // El mismo mueble que ya está cargado (por ejemplo, el que se armó para abrir la cámara de una): no se recarga.
+    if (claveNueva && claveNueva === claveCargada && urlModelo && mv.src === urlModelo) { precargado = false; alCargar(); return; }
     glb = await exportador.parseAsync(armarModelo(THREE, { tipo: st.tipo, l: st.l, p: st.p, h: st.h }, { madera: st.madera, hierro: st.hierro, cotas: st.cotas, foto, colorFoto }).escena, { binary: true });
   }
   if (n !== pendiente) return;
+  claveCargada = claveNueva; precargado = false;
   const nueva = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
   if (revelarProximo) { revelarProximo = false; mv.classList.remove('revelar'); void mv.offsetWidth; mv.classList.add('revelar'); }
   mv.src = nueva;
@@ -876,11 +890,46 @@ function actualizar() {
 }
 
 let primera = true;
-mv.addEventListener('load', () => {
+function alCargar() {
   $('cargando').hidden = true; visorVacio(false);
   if (pendiente && mv.src === urlModelo) { $('arBtn').removeAttribute('aria-disabled'); $('arBtn').lastChild.textContent = ' Ver en mi casa'; }
   if (primera) { primera = false; track('vista_3d'); setTimeout(revisarAR, 900); }
+  pintarBarra();
+}
+mv.addEventListener('load', () => {
+  if (precargado && mv.src === urlModelo) return; // armado de antemano: el cielo sigue a la vista
+  alCargar(); abrirCamaraPedida();
 });
+// Abre la cámara (WebXR en Android, Quick Look en iPhone). Tiene que ser dentro del toque de la persona.
+function abrirCamara(desde) {
+  if (!puedeCamara || !mv.canActivateAR || !urlModelo) return false;
+  visorVacio(false); mv.activateAR();
+  track('camara_directa', { desde, objeto: st.etiqueta || st.tipo });
+  return true;
+}
+// Si el mueble no estaba armado, la cámara se abre apenas carga, mientras el celular todavía cuente el toque.
+function abrirCamaraPedida() {
+  if (!camaraPedida) return;
+  const aTiempo = performance.now() - camaraPedida < 4000 && navigator.userActivation?.isActive !== false;
+  camaraPedida = 0;
+  if (aTiempo) abrirCamara('al_cargar');
+}
+// Arma el mueble del cielo sin mostrarlo (solo en celulares que pueden abrir la cámara).
+async function precargarDemo() {
+  const sirve = () => puedeCamara && st.modo !== 'medidas' && $('visor').classList.contains('vacio');
+  if (!sirve()) return;
+  const t = TIPOS[demo], m = { tipo: demo, l: t.l, p: t.p, h: t.h, madera: st.madera, hierro: t.hierro, cotas: st.cotas };
+  const clave = claveMueble(m);
+  if (clave === claveCargada && urlModelo) return;
+  const n = ++nPrecarga;
+  const glb = await exportador.parseAsync(armarModelo(THREE, { tipo: m.tipo, l: m.l, p: m.p, h: m.h }, { madera: m.madera, hierro: m.hierro, cotas: m.cotas }).escena, { binary: true });
+  if (n !== nPrecarga || demo !== m.tipo || !sirve()) return;
+  const nueva = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+  precargado = true; claveCargada = clave;
+  mv.src = nueva;
+  if (urlModelo) setTimeout((u) => URL.revokeObjectURL(u), 4000, urlModelo);
+  urlModelo = nueva;
+}
 mv.addEventListener('ar-status', (e) => {
   if (e.detail.status === 'session-started') track('ar_inicio', { modo_ar: 'webxr', obj: st.obj });
   if (e.detail.status === 'object-placed') track('ar_colocado', { modo_ar: 'webxr', obj: st.obj });
@@ -928,6 +977,7 @@ async function elegirDemo(k) {
   pintarDemo();
   e.classList.remove('cambiando'); void e.offsetWidth; e.classList.add('anima');
   track('demo_objeto', { objeto: k });
+  precargado = false; pintarBarra(); precargarDemo();
 }
 $('demoChips').addEventListener('click', (e) => {
   const b = e.target.closest('[data-demo]'); if (!b) return;
@@ -941,12 +991,20 @@ function probarTipo(tipo, desde) {
   const t = TIPOS[tipo];
   cambiarModo('medidas');
   Object.assign(st, { tipo, l: t.l, p: t.p, h: t.h, hierro: t.hierro });
-  revelarProximo = true; actualizar();
-  if (desde !== 'sala') window.scrollTo({ top: 0, behavior: 'smooth' });
-  aviso('Tocá «Ver en mi casa» para abrir la cámara');
+  const listo = claveMueble(st) === claveCargada && !!urlModelo && mv.src === urlModelo && mv.loaded;
+  if (!listo) revelarProximo = true;
+  actualizar();
   track('probar_rapido', { objeto: tipo, desde });
+  // En el celular, la cámara se abre en este mismo toque (o apenas el mueble esté armado).
+  if (listo && abrirCamara(desde)) return;
+  if (puedeCamara) camaraPedida = performance.now();
+  if (desde !== 'sala') window.scrollTo({ top: 0, behavior: 'smooth' });
+  aviso(puedeCamara ? 'Abriendo la cámara…' : 'Tocá «Ver en mi casa» para abrir la cámara');
 }
 $('demoProbar').addEventListener('click', () => probarTipo(demo, 'sala'));
+if (puedeCamara) { $('demoProbar').classList.add('camara'); $('demoProbar').innerHTML = $('arBtn').querySelector('svg').outerHTML + 'Ver en mi casa'; }
+// Con el cielo a la vista, el mueble se arma de antemano para que la cámara abra de una.
+if ($('visor').classList.contains('vacio')) setTimeout(precargarDemo, 900);
 $('rapidos').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tipoRapido) { probarTipo(b.dataset.tipoRapido, 'lista'); return; }
@@ -954,8 +1012,9 @@ $('rapidos').addEventListener('click', (e) => {
   Object.assign(st, { tipo: 'caja', l: Number(b.dataset.l), p: Number(b.dataset.p), h: Number(b.dataset.h) });
   st.etiqueta = b.dataset.caja;
   revelarProximo = true; actualizar();
+  if (puedeCamara) camaraPedida = performance.now();
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  aviso('Cambiá las medidas por las tuyas y tocá «Ver en mi casa»');
+  aviso(puedeCamara ? 'Abriendo la cámara…' : 'Cambiá las medidas por las tuyas y tocá «Ver en mi casa»');
   track('probar_rapido', { objeto: b.dataset.caja, desde: 'lista' });
 });
 $('cierreBtn').addEventListener('click', () => { track('cierre_click'); window.scrollTo({ top: 0, behavior: 'smooth' }); });
@@ -967,15 +1026,19 @@ if ($('escena').dataset.cargada && !navigator.connection?.saveData) {
 // Botón fijo «Ver en mi casa» en el celular, cuando el visor quedó arriba y hay un objeto listo.
 var visorEnPantalla = true;
 function pintarBarra() {
-  const ver = !visorEnPantalla && !$('visor').classList.contains('vacio') && !!urlModelo && $('arBtn').getAttribute('aria-disabled') !== 'true';
+  // Con el cielo a la vista, la barra abre la cámara con el mueble que se está mostrando (ya armado).
+  const enCielo = $('visor').classList.contains('vacio');
+  const ver = !visorEnPantalla && (enCielo ? puedeCamara && precargado && mv.loaded : !!urlModelo && $('arBtn').getAttribute('aria-disabled') !== 'true');
   $('barraAR').hidden = !ver;
   if (!ver) return;
+  if (enCielo) { const t = TIPOS[demo]; $('barraNombre').textContent = t.nombre; $('barraMedidas').textContent = `${fmt(t.l)} × ${fmt(t.p)} × ${fmt(t.h)} cm`; return; }
   $('barraNombre').textContent = $('medidaGrande').querySelector('small')?.textContent || 'Tu objeto';
   $('barraMedidas').textContent = medidasCompletas() ? `${fmt(st.l)} × ${fmt(st.p)} × ${fmt(st.h)} cm` : '';
 }
 if ('IntersectionObserver' in window) new IntersectionObserver(([en]) => { visorEnPantalla = en.isIntersecting; pintarBarra(); }, { threshold: 0.2 }).observe(mv);
 mv.addEventListener('load', pintarBarra);
 $('barraBtn').addEventListener('click', () => {
+  if ($('visor').classList.contains('vacio')) { probarTipo(demo, 'barra'); return; }
   track('barra_ar', { puede_ar: !!mv.canActivateAR });
   if (mv.canActivateAR) mv.activateAR(); else window.scrollTo({ top: 0, behavior: 'smooth' });
 });
