@@ -3,7 +3,7 @@
 // - Objetos creados con fotos: la versión liviana y la miniatura se guardan y se abren al instante la próxima vez.
 // - La página y la app: primero la red (siempre la última versión); si tarda más de 3 s o no hay conexión, lo guardado.
 // - El resto de /api/ va siempre a la red: es el estado real.
-const CACHE = 'lo-veo-v5';
+const CACHE = 'lo-veo-v6';
 const PRECARGA = [
   './', 'app.min.js',
   'vendor/three-0.183.2/three.core.min.js', 'vendor/three-0.183.2/three.module.min.js',

@@ -87,7 +87,7 @@ Mientras no hay nada para mostrar (al abrir en «Buscar con IA», o en «Desde u
 
 ## Debajo de la app
 
-«Así de simple» (3 pasos), «Probá lo que quieras» (12 objetos con medidas típicas que arrancan el modo que corresponde), por qué usarla, preguntas frecuentes y el cierre. Se ocultan en las tiendas (`?tienda=`), en la app instalada y en los links de un objeto (`?obj=`). En el celular, cuando el visor queda arriba y hay un objeto listo, aparece una barra fija con «Ver en mi casa». La imagen para compartir es `og-cielo.jpg` (la anterior, `og-sala.jpg`, quedó sin usar).
+«Así de simple» (3 pasos), «Probá lo que quieras» (12 objetos con medidas típicas que arrancan el modo que corresponde), por qué usarla, preguntas frecuentes y el cierre. Se ocultan en las tiendas (`?tienda=`), en la app instalada y en los links de un objeto (`?obj=`). En el celular, cuando el visor queda arriba y hay un objeto listo, aparece una barra fija con «Ver en mi casa». La imagen para compartir es `og-niebla.jpg`, con el logo de Niebla (las anteriores, `og-sala.jpg`, quedaron sin usar).
 
 Eventos nuevos: `demo_objeto`, `demo_otro`, `probar_rapido` (con `objeto` y `desde`: sala o lista), `barra_ar`, `cierre_click`.
 

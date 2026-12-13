@@ -9,15 +9,16 @@
 <meta property="og:site_name" content="Lo veo en mi casa">
 <meta property="og:description" content="Poné las medidas y abrí la cámara: ves el sillón, la mesa o lo que sea en tu espacio. Sin descargar nada.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://lo-veo-en-mi-casa.barbozakevin94.workers.dev/og-cielo.jpg">
+<meta property="og:image" content="https://lo-veo-en-mi-casa.barbozakevin94.workers.dev/og-niebla.jpg">
 <meta property="og:image:alt" content="Un sillón flotando sobre nubes rosas en un cielo azul, con la palabra SILLÓN detrás">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f4f6fa">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='15' cy='15' r='15' fill='%230f1115'/%3E%3Ccircle cx='15' cy='15' r='9' fill='none' stroke='%23f7a8cf' stroke-width='1.6'/%3E%3Ccircle cx='15' cy='15' r='4' fill='%23f7a8cf'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='90 90 1074 1074'%3E%3Crect x='90' y='90' width='1074' height='1074' rx='240' fill='%23000'/%3E%3Cpath d='M238 930V573A248 251.5 0 0 1 486 321.5H730A65 65 0 0 1 795 386.5V437A22.5 22.5 0 0 0 817.5 459.5H962A53 53 0 0 1 1015 512.5V930H742V634.5A146 146 0 0 0 450 634.5V930Z' fill='none' stroke='%233AEEFD' stroke-width='64' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="apple-touch-icon" href="icono-n-180.png">
+<meta name="author" content="Niebla">
 <meta name="apple-mobile-web-app-title" content="Lo veo">
 <script>
 // Compatibilidad con celulares de hace algunos años (iOS 15, Chrome viejo): lo poco que la app usa y no tienen.
@@ -87,9 +88,15 @@ posthog.register({ app: 'lo-veo-en-mi-casa' });
 
 <style>
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(4vw,16px);color:var(--ink)}
-.marca{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800;letter-spacing:-.03em}
-.marca svg{flex:none}
-.marca span{white-space:nowrap}
+.marca{display:flex;align-items:center;gap:11px;font-size:18px;font-weight:800;letter-spacing:-.03em;color:var(--ink);text-decoration:none}
+/* Logo de Niebla: la «n» celeste sobre negro, como su ícono */
+.logo{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#000;box-shadow:0 0 0 1px rgba(58,238,253,.18),0 6px 16px -6px rgba(58,238,253,.55)}
+.logo svg{width:31px;height:31px;display:block}
+.nombres{display:grid;line-height:1.08}
+.nombres>span{white-space:nowrap}
+.por{font-size:11.5px;font-weight:600;letter-spacing:.01em;color:var(--soft)}
+.por b{font-weight:800;color:var(--ink)}
+.tienda .logo,.tienda .por{display:none}
 .top small{font-size:13px;color:var(--soft)}
 .nav{display:flex;align-items:center;gap:26px;font-size:13px;font-weight:600;letter-spacing:.01em}
 .nav a{color:var(--ink);text-decoration:none;opacity:.78}
@@ -100,8 +107,8 @@ posthog.register({ app: 'lo-veo-en-mi-casa' });
 </style>
 <header class="top">
   <div class="marca">
-    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="15" cy="15" r="9" fill="none" style="stroke:var(--miel)" stroke-width="1.3"/><circle cx="15" cy="15" r="4" style="fill:var(--miel)"/></svg>
-    <span id="marcaNombre">Lo veo en mi casa</span>
+    <span class="logo" aria-hidden="true"><svg viewBox="150 150 954 954"><path d="M238 930V573A248 251.5 0 0 1 486 321.5H730A65 65 0 0 1 795 386.5V437A22.5 22.5 0 0 0 817.5 459.5H962A53 53 0 0 1 1015 512.5V930H742V634.5A146 146 0 0 0 450 634.5V930Z" fill="none" stroke="#3AEEFD" stroke-width="46" stroke-linejoin="round"/></svg></span>
+    <span class="nombres"><span id="marcaNombre">Lo veo en mi casa</span><span class="por">por <b>Niebla</b></span></span>
   </div>
   <nav class="nav" id="nav" aria-label="Secciones">
     <a class="link" href="#tPasos">Cómo funciona</a>
@@ -558,6 +565,11 @@ model-viewer[ar-status="session-started"] .cajonAR:not([hidden]),model-viewer[ar
 .toast{position:fixed;left:50%;bottom:20px;visibility:hidden;transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;transition:transform .25s;z-index:9}
 .toast.on{visibility:visible;transform:translateX(-50%) translateY(0)}
 footer{padding:20px max(4vw,16px) 36px;color:var(--soft);font-size:13px;text-align:center}
+@media(max-width:899px){footer{padding-bottom:calc(100px + env(safe-area-inset-bottom))}} /* que la barra «Ver en mi casa» no tape el pie */
+footer .firma{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;font-size:13px;color:var(--soft)}
+footer .firma b{color:var(--ink);font-weight:800}
+.logo.chico{width:26px;height:26px;border-radius:8px}
+.logo.chico svg{width:21px;height:21px}
 .instalar{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:20px;padding:12px 14px;background:var(--card)}
 .instalar img{border-radius:10px;flex:none}
 .instalar p{margin:0;font-size:14px;color:var(--soft);flex:1}
@@ -570,7 +582,7 @@ footer{padding:20px max(4vw,16px) 36px;color:var(--soft);font-size:13px;text-ali
   </div>
 
   <div class="instalar" id="bloqueInstalar" hidden>
-    <img src="icono-192.png" alt="" width="44" height="44">
+    <img src="icono-n-192.png" alt="" width="44" height="44">
     <p id="textoInstalar"><b>Tenela como app</b>Instalá «Lo veo en mi casa» en tu celular.</p>
     <button class="btn" id="instalarBtn" hidden>Instalar</button>
   </div>
@@ -701,7 +713,7 @@ footer{padding:20px max(4vw,16px) 36px;color:var(--soft);font-size:13px;text-ali
   </section>
 </div>
 
-<footer><span id="pie">Lo veo en mi casa</span>. El modelo respeta tus medidas; la forma y la terminación son de referencia.</footer>
+<footer><span id="pie">Lo veo en mi casa</span>. El modelo respeta tus medidas; la forma y la terminación son de referencia.<span class="firma"><span class="logo chico" aria-hidden="true"><svg viewBox="150 150 954 954"><path d="M238 930V573A248 251.5 0 0 1 486 321.5H730A65 65 0 0 1 795 386.5V437A22.5 22.5 0 0 0 817.5 459.5H962A53 53 0 0 1 1015 512.5V930H742V634.5A146 146 0 0 0 450 634.5V930Z" fill="none" stroke="#3AEEFD" stroke-width="52" stroke-linejoin="round"/></svg></span>Una app de <b>Niebla</b></span></footer>
 <div class="toast" id="toast" role="status"></div>
 
 <script type="module" src="vendor/model-viewer-4.4.0-r2/model-viewer-module.min.js"></script>

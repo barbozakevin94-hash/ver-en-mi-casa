@@ -41,6 +41,7 @@ if (TIENDA !== GENERICA) {
   document.documentElement.style.setProperty('--miel', TIENDA.color);
   document.querySelector('meta[name=theme-color]').content = TIENDA.color;
   document.title = `${TIENDA.nombre} · Lo veo en mi casa`;
+  document.body.classList.add('tienda'); // en la tienda arriba va solo su nombre; «Una app de Niebla» queda en el pie
   $('marcaNombre').textContent = TIENDA.nombre;
   $('marcaSub').textContent = TIENDA.sub;
   $('pie').textContent = TIENDA.pie;
@@ -1051,7 +1052,7 @@ var visorEnPantalla = true;
 function pintarBarra() {
   // Con el cielo a la vista, la barra abre la cámara con el mueble que se está mostrando (ya armado).
   const enCielo = $('visor').classList.contains('vacio');
-  const ver = !visorEnPantalla && (enCielo ? puedeCamara && precargado && mv.loaded : !!urlModelo && $('arBtn').getAttribute('aria-disabled') !== 'true');
+  const ver = !visorEnPantalla && (enCielo ? puedeCamara && precargado && mv.loaded && mv.canActivateAR : !!urlModelo && $('arBtn').getAttribute('aria-disabled') !== 'true');
   $('barraAR').hidden = !ver;
   if (!ver) return;
   if (enCielo) { const t = TIPOS[demo]; $('barraNombre').textContent = t.nombre; $('barraMedidas').textContent = `${fmt(t.l)} × ${fmt(t.p)} × ${fmt(t.h)} cm`; return; }
