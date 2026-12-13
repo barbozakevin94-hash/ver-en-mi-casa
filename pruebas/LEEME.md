@@ -14,6 +14,7 @@ node pruebas/prueba-api.mjs                          # 43 pruebas del servidor
 python3 pruebas/prueba-app.py                        # 33 pruebas en Chrome (celular simulado)
 node pruebas/prueba-navegadores.mjs                  # Safari y Chrome: iPhone, iPad, Android, apps (Instagram, WhatsApp, Facebook) y celulares viejos
 node pruebas/prueba-camara.mjs                       # «Ver en mi casa» abre la cámara en el mismo toque (cámara simulada)
+node pruebas/prueba-cotas.mjs                        # el cielo en 7 tamaños de pantalla: las medidas nunca quedan tapadas
 ```
 
 `python3 pruebas/medir.py <url> <id de objeto>` mide la carga con 4G simulado y procesador 4× más lento (caché vacía).

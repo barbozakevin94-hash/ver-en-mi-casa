@@ -145,14 +145,14 @@ model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:tr
 .visor.vacio .leyenda,.visor.vacio .ficha,.visor.vacio .cautela,.visor.vacio .cargando{display:none}
 /* Medidas del visor en px (--vw, --vh, --lado), puestas por el script de la escena: funciona en cualquier navegador,
    sin «container queries». En el celular (visor alto) el escenario no llega arriba: así el objeto y sus cotas entran a lo ancho. */
-.escena{position:absolute;left:calc((var(--vw,100%) - var(--lado,100%)) / 2);top:calc(var(--vh,0px) - var(--lado,0px));width:var(--lado,100%);height:var(--lado,auto);opacity:0}
+.escena{position:absolute;left:calc((var(--vw,100%) - var(--lado,100%)) / 2);top:var(--top,0px);width:var(--lado,100%);height:var(--lado,auto);opacity:0}
 .escena.lista{opacity:1;transition:opacity .4s ease-out}
 .escena img{position:absolute;display:block;max-width:none}
 .fondo{position:absolute;display:block;max-width:none;left:0;bottom:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%;opacity:0;transition:opacity .4s ease-out}
 .vacia:has(.escena.lista) .fondo,.vacia.sinhas .fondo{opacity:1}
 .frente{left:0;bottom:0;width:100%;height:auto;pointer-events:none}
 .palabra{position:absolute;left:50%;top:var(--py,35%);transform:translate(-50%,0);margin:0;white-space:nowrap;font:900 min(calc(var(--fs,27.6) * var(--vw,100vw) / 100),calc(var(--vh,60vh) * .3))/1 Inter,system-ui,sans-serif;letter-spacing:-.045em;color:rgba(255,255,255,.5);background:linear-gradient(180deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.55) 55%,rgba(255,255,255,.28) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 .6px rgba(255,255,255,.8)) drop-shadow(0 6px 18px rgba(20,60,120,.18));user-select:none}
-.etiqueta{position:absolute;z-index:2;right:max(18px,calc(var(--vw,100vw) * .06));top:calc(var(--vh,0px) - var(--lado,0px) * (1 - var(--ety,.315)));margin:0;color:#fff;font:600 10.5px/1 Inter,system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:.92;text-shadow:0 1px 8px rgba(20,60,120,.35)}
+.etiqueta{position:absolute;z-index:2;right:max(18px,calc(var(--vw,100vw) * .06));top:calc(var(--top,0px) + var(--lado,0px) * var(--ety,.315));margin:0;color:#fff;font:600 10.5px/1 Inter,system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:.92;text-shadow:0 1px 8px rgba(20,60,120,.35)}
 .objeto{left:var(--ox);top:var(--oy);width:var(--ow);height:var(--oh);filter:drop-shadow(0 14px 18px rgba(120,40,110,.22)) brightness(1.05) saturate(1.04)}
 .sombra{position:absolute;left:calc(var(--ox) + var(--ow) * .08);width:calc(var(--ow) * .84);top:calc(var(--oy) + var(--oh) - 2.2%);height:5%;border-radius:50%;background:radial-gradient(closest-side,rgba(150,55,125,.42),rgba(150,55,125,0));pointer-events:none}
 .flota{position:absolute;inset:0}
@@ -249,12 +249,19 @@ model-viewer{width:100%;height:var(--alto-visor);display:block;--poster-color:tr
   // Las fotos se piden solo si se van a ver, y antes que las librerías 3D: la escena aparece mientras carga el resto.
   (function () {
     var v = document.getElementById('vacia');
+    // El escenario (cuadrado) se agranda lo justo para que la cota de abajo (80,5 % del escenario) quede arriba del botón,
+    // sin que el objeto ni su cota de alto (hasta ~86 %) se corten a los costados; si no alcanza, se sube.
     function medir() {
       var w = v.clientWidth, h = v.clientHeight; if (!w || !h) return;
-      v.style.setProperty('--vw', w + 'px'); v.style.setProperty('--vh', h + 'px'); v.style.setProperty('--lado', Math.max(w, h * 0.86) + 'px');
+      var cta = v.querySelector('.demoCta'), reserva = (cta ? cta.offsetHeight + 12 : 0) + 14;
+      var lado = Math.min(Math.max(w, h * 0.86, reserva / 0.165), Math.max(w, (w * 0.5 - 30) / 0.336));
+      var arriba = Math.min(h - lado, h - reserva - 0.835 * lado);
+      v.style.setProperty('--vw', w + 'px'); v.style.setProperty('--vh', h + 'px');
+      v.style.setProperty('--lado', lado + 'px'); v.style.setProperty('--top', arriba + 'px');
     }
     window.__medirSala = medir;
-    if (window.ResizeObserver) new ResizeObserver(medir).observe(v);
+    // También el botón de abajo: con otro objeto («Rack de TV») puede ocupar dos renglones en celulares chicos.
+    if (window.ResizeObserver) { var ro = new ResizeObserver(medir); ro.observe(v); ro.observe(v.querySelector('.demoCta')); }
     else { window.addEventListener('resize', medir); window.addEventListener('orientationchange', medir); }
   })();
   window.__cargarSala = function () {
