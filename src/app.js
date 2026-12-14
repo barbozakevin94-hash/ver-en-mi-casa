@@ -39,6 +39,7 @@ if (TIENDA !== GENERICA) {
   document.documentElement.style.setProperty('--marca', TIENDA.color);
   document.documentElement.style.setProperty('--marca-claro', TIENDA.acento);
   document.documentElement.style.setProperty('--miel', TIENDA.color);
+  document.documentElement.style.setProperty('--sobre-marca', '#fff'); // el color de la tienda es oscuro: texto blanco también en modo oscuro
   document.querySelector('meta[name=theme-color]').content = TIENDA.color;
   document.title = `${TIENDA.nombre} · Lo veo en mi casa`;
   document.body.classList.add('tienda'); // en la tienda arriba va solo su nombre; «Una app de Niebla» queda en el pie
@@ -884,7 +885,11 @@ async function generar() {
   } else {
     claveNueva = foto ? '' : claveMueble(st);
     // El mismo mueble que ya está cargado (por ejemplo, el que se armó para abrir la cámara de una): no se recarga.
-    if (claveNueva && claveNueva === claveCargada && urlModelo && mv.src === urlModelo) { precargado = false; alCargar(); return; }
+    if (claveNueva && claveNueva === claveCargada && urlModelo && mv.src === urlModelo) {
+      precargado = false; alCargar();
+      if (mv.loaded) abrirCamaraPedida(); // si todavía carga, la abre el evento «load»
+      return;
+    }
     glb = await exportador.parseAsync(armarModelo(THREE, { tipo: st.tipo, l: st.l, p: st.p, h: st.h }, { madera: st.madera, hierro: st.hierro, cotas: st.cotas, foto, colorFoto }).escena, { binary: true });
   }
   if (n !== pendiente) return;
@@ -913,7 +918,9 @@ function alCargar() {
   pintarBarra();
 }
 mv.addEventListener('load', () => {
-  if (precargado && mv.src === urlModelo) { setTimeout(revisarCamaraCielo, 900); return; } // armado de antemano: el cielo sigue a la vista
+  // Armado de antemano: el cielo sigue a la vista… salvo que la persona ya haya tocado «Ver en mi casa» mientras cargaba.
+  if (precargado && mv.src === urlModelo && !camaraPedida) { setTimeout(revisarCamaraCielo, 900); return; }
+  precargado = false;
   alCargar(); abrirCamaraPedida();
 });
 // Con el mueble ya armado se sabe si este celular abre la cámara 3D: si no, el botón vuelve a «Probarlo en mi casa» y aparece el aviso.
