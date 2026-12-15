@@ -34,6 +34,9 @@ http.createServer((req, res) => {
     const texto = JSON.stringify(b.messages);
     const conImagen = texto.includes('"type":"image"');
     const herramientas = b.tools.map((t) => t.type || t.name);
+    // Como la API real: la búsqueda web rechaza países que no soporta (UY entre ellos) con un 400.
+    const pais = b.tools.find((t) => t.user_location)?.user_location?.country;
+    if (pais === 'UY') return send(400, { type: 'error', error: { type: 'invalid_request_error', message: 'tools.0.web_search_20250305: country UY not supported' } });
     log.push({ sistema: b.system.slice(0, 40), herramientas, conImagen, forzado: !!b.tool_choice, mensajes: b.messages.length, modelo: b.model });
     const r = (content, stop_reason = 'tool_use') => send(200, { id: 'msg', type: 'message', role: 'assistant', content, stop_reason, usage: { input_tokens: 1000, output_tokens: 100, server_tool_use: { web_search_requests: 1 } } });
     if (b.system.includes('asistente de compras')) {

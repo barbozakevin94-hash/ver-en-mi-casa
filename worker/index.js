@@ -404,7 +404,8 @@ async function link(req, env) {
 // Búsqueda web y lectura de páginas legítimas (respetan logins y robots.txt) + lectura de capturas.
 // La IA responde llamando a la herramienta «resultado»; los links que devuelve se aceptan
 // solo si salieron de una búsqueda o de una página leída en esa misma consulta.
-const UBICACION = { type: 'approximate', city: 'Montevideo', region: 'Montevideo', country: 'UY', timezone: 'America/Montevideo' };
+// Sin «country»: la búsqueda web de Claude no acepta UY (devuelve 400) y la consulta entera falla.
+const UBICACION = { type: 'approximate', city: 'Montevideo', region: 'Montevideo', timezone: 'America/Montevideo' };
 
 class ErrorIA extends Error { constructor(estado, msg) { super(msg); this.estado = estado; } }
 
@@ -572,7 +573,12 @@ async function revisar(req, env) {
   return json(resultado);
 }
 
+// Dólar → pesos, redondeado a 2 decimales: así el valor que se muestra y las cuentas de los precios coinciden.
 async function cotizacion(env) {
+  const v = await cotizacionCruda(env);
+  return Math.round(v * 100) / 100;
+}
+async function cotizacionCruda(env) {
   const g = Number(await env.DATOS.get('fx:usd-uyu'));
   if (g > 10) return g;
   try {
